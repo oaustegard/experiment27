@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs tools/check.py on what this commit touches. Installed by tools/setup.sh (core.hooksPath).
+exec python3 "$(git rev-parse --show-toplevel)/tools/check.py" --staged
