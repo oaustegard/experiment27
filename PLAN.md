@@ -189,3 +189,22 @@ Pages: experiment27 deploys its own Pages site at `austegard.com/experiment27/<i
 | Visibility | public, as 2026: Pages and blog links need it |
 | Month buckets `2027-MM/<id>/` or a flat root | buckets: 324 dirs in the 2026 repo's first 4.6 months (about 70 a month) puts a flat root past 800 by year end |
 | Where shared WebGPU code (`_lib/wgsl`, `gpulease.py`) goes | a new `oaustegard/webgpu-kit` repo, alongside the gpu-bridge infra moving out |
+
+## Build record (2026-12-16)
+
+Steps 1 to 11 of the bootstrap list are built. Where the build differs from the design above:
+
+| Item | As built |
+|---|---|
+| Size limits | 1 MiB per file (2 MiB under `web/`), 200 files and 10 MiB per experiment. 1 MiB is the p99 of 2,693 results files in 137 mid-size 2026 experiments; Fable's 256 KB would have failed 202 of them, most of them ordinary JSON summaries. The 31 files over 1 MiB were caches, videos and raw JSONL. |
+| Lesson front matter | TOML between `+++` lines, parsed with the standard library's `tomllib`, like `exp.toml`. |
+| `tools/tags.txt` | not created: tags are free-form. The near-duplicate tag warning is not built yet. |
+| 2026 import | 629 lessons: 600 METHODS.md units (bullets inside an H3 block stay with that block, which is why the count is below Fable's 806 bullets) and 29 ANCHORS.md rows and sections. Every non-blank METHODS.md line outside the three skipped sections is in exactly one lesson. The 314 rows of the 2026 README index are in `lessons/2026/experiments.json`, so `prior.py` also finds 2026 experiments. |
+| `prior.py` | BM25 only. On the five 2026 rediscovery cases, judged strictly, it finds 4/5 at rank 5 and 5/5 at rank 10 (`tools/tests/test_prior.py`). The miss is the ITQ case at rank 7, a vocabulary gap that the 2026 dense arm closed. Adding a dense arm is open. |
+| Red `main` | `check.yml` opens or comments on one issue titled "main is red" and closes it on the next green run. INDEX.md does not mark failing experiments. |
+| Page URLs | an experiment's `web/` is served at `austegard.com/experiment27/<id>/`; `site.py` reuses the 2026 listing template. |
+| Pages | publishing needs Settings → Pages → Source: GitHub Actions. The Muninn GitHub App cannot set it (403). |
+
+Open: step 12 (one real experiment end to end, merging `pages.json` into the 2026 listing at
+austegard.com/experiments/, and the hub guard that denies a push bypassing `tools/push.sh`), the
+push-ruleset probe, and the dense arm for `prior.py`.
