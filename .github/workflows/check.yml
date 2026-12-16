@@ -1,0 +1,61 @@
+name: check
+
+# Runs every rule in tools/check.py on each push to main, plus the tool tests. Without PRs
+# this cannot block a push; a red run opens (or comments on) one issue titled "main is red",
+# and the next green run closes it. Commits made through the Muninn github tool or from
+# another machine skip the local hooks, so this workflow is the only gate they meet.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Tool tests
+        run: |
+          git config --global user.email ci@example.com && git config --global user.name ci
+          python3 -m unittest discover -s tools/tests
+          python3 tools/tests/test_evidence.py
+          python3 -m unittest discover -s lib/tests
+      - name: Commits in this push
+        if: github.event_name == 'push'
+        run: |
+          set -o pipefail
+          before='${{ github.event.before }}'
+          if ! git cat-file -e "$before^{commit}" 2>/dev/null; then before=$(git rev-list --max-parents=0 HEAD | tail -1); fi
+          python3 tools/check.py --range "$before..${{ github.sha }}" | tee -a check.log
+      - name: Whole tree
+        if: always()
+        run: |
+          set -o pipefail
+          python3 tools/check.py | tee -a check.log
+      - name: Report a red main
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          { echo "Commit ${GITHUB_SHA::10} ($(git log -1 --format='%an: %s')) failed. [Run]($url)"; echo;
+            echo '```'; grep '^FAIL' check.log 2>/dev/null | head -40; echo '```'; } > body.md
+          num=$(gh issue list --state open --search 'in:title "main is red"' --json number --jq '.[0].number // empty')
+          if [ -n "$num" ]; then gh issue comment "$num" --body-file body.md; else gh issue create --title "main is red" --body-file body.md; fi
+      - name: Close the red-main issue
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          num=$(gh issue list --state open --search 'in:title "main is red"' --json number --jq '.[0].number // empty')
+          if [ -n "$num" ]; then gh issue close "$num" --comment "Green again at ${GITHUB_SHA::10}."; fi

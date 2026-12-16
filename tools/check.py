@@ -21,6 +21,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import evidence  # noqa: E402
+from pages import page_image  # noqa: E402
 from exp import (ANCHOR_FIELDS, BUCKET_RE, ID_MAX, ID_RE, KINDS, LESSON_KINDS, ROOT, ROOT_ALLOWED,  # noqa: E402
                  STATUSES, Meta, as_date, classify, experiment_ids, git, lesson_files, lesson_ids, load_meta,
                  root_entries, split_front_matter)
@@ -274,14 +275,6 @@ def check_size(r: Report, m: Meta):
 
 
 # ----------------------------------------------------------------------- pages
-def page_image(m: Meta, p: dict) -> str:
-    if p.get("image"):
-        return p["image"]
-    path = p.get("path", "")
-    base = path.rstrip("/") if (ROOT / m.path / path).is_dir() else str(Path(path).parent)
-    return f"{base}/og.jpg"
-
-
 def check_pages(r: Report, m: Meta):
     w = f"{m.path}/exp.toml"
     pages = m.get("pages") or []

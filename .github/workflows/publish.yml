@@ -1,0 +1,74 @@
+name: publish
+
+# Regenerates the listings (INDEX.md, index.json, LESSONS.md, STALE.md, pages.json, series/)
+# and commits them to main as github-actions[bot], then builds and deploys the Pages site at
+# https://austegard.com/experiment27/. Agents never write the generated files, so this
+# commit cannot conflict with theirs. The daily run ages STALE.md.
+# Requires Settings -> Pages -> Source: GitHub Actions.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: publish
+  cancel-in-progress: false
+
+jobs:
+  index:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Regenerate and commit the listings
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          for attempt in 1 2 3 4 5; do
+            git fetch -q origin main && git reset -q --hard origin/main
+            python3 tools/build_index.py
+            git add -A INDEX.md index.json LESSONS.md STALE.md pages.json series
+            if git diff --cached --quiet; then echo "listings unchanged"; exit 0; fi
+            git commit -q -m "index: regenerate listings [skip ci]"
+            if git push -q origin HEAD:main; then echo "pushed $(git rev-parse --short HEAD)"; exit 0; fi
+            sleep $((attempt * 3))
+          done
+          echo "could not push the listings after 5 attempts" >&2; exit 1
+
+  site:
+    needs: index
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 tools/site.py _site
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+  deploy:
+    needs: site
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
