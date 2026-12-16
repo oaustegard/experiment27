@@ -1,0 +1,15 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+# Run output never goes in git: tools/artifacts.py puts it on R2
+.work/
+.cache/
+runs/
+run/
+*.log
+# Generated locally by tools/site.py
+_site/
+# OS / editor
+.DS_Store
