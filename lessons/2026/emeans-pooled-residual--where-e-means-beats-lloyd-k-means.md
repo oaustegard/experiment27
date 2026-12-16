@@ -1,0 +1,11 @@
++++
+id = "emeans-pooled-residual--where-e-means-beats-lloyd-k-means"
+kind = "gotcha"
+title = "Where e-means beats Lloyd as a k-means trainer: d ≥ 32 with at least 25 points per cluster; not at low d in faiss"
+source = "2026:emeans-pooled-residual"
+origin = "oaustegard/experiments@4625759a147e:METHODS.md:2369"
+section = "Numerical / ML gotchas"
+tags = []
+supersedes = []
++++
+- **Where e-means beats Lloyd as a k-means trainer: d ≥ 32 with at least 25 points per cluster; not at low d in faiss.** At a fixed budget, in all 35 grid jobs at d ≥ 32 with n/k ≥ 25, two `NumpyEmeans` passes finished 1.4–12.3× sooner than 25 rounds of `faiss.Kmeans` with subsampling off, ending at 0.81–1.009 of its error; faiss's default `max_points_per_centroid=256` would make Lloyd faster and was not measured. Time for stepped `faiss.Kmeans` to reach the error of e-means at 2 passes, over e-means-2's time, same random init, 4 vCPU: 1.4–9× with `NumpyEmeans` (27 of 32 of these are lower bounds: 25 Lloyd rounds never reached e-means-2's error; the five exact ratios are 1.5–5.8×) and 2–52× with torch `Emeans` on CPU at d ≥ 128 (which also swaps faiss's search for PyTorch's) (2.6–5.8× / 12–24× on 300k LateOn tokens, d = 128, same final error). Below ~25 points per cluster e-means-2 ends 4–38% above Lloyd-25 at d ≥ 128 on a synthetic mixture; real pooled ColBERT tokens at 18 per centroid ended at 0.997. At d = 3 (colour) it is faster only for k ≤ 64, breaks even near k = 256 and runs at 0.1–0.5× from k = 1,024, because faiss's batched `knn` costs 5–52× more per distance than one full pass at d = 3, k = 4,096 (two runs) and the e-means batch law picks small batches there; torch `Emeans` (no faiss) is also slower at d = 3 from k = 4,096 (0.12–0.34×), so small batches cost any brute-force assignment more at low d; a hand-written loop is untested. torch `Emeans` runs e-means-2 2.1–9.7× faster than `NumpyEmeans` on CPU at d ≥ 128, n ≥ 100k; a 20k-row smoke test hid this. faiss-cpu 1.16.0 ships `contrib/e_means`, so the faiss-main clone in the entry below is no longer needed. Whether the speed matters is a separate question: for retrieval, Lloyd at 2 iterations ranks as well as either. (`emeans-pooled-residual/RESULTS.md` findings 4–7)
