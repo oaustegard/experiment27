@@ -30,21 +30,22 @@ git sparse-checkout add 2027-03/<id>          # each experiment you touch
 - **One commit, one experiment.** A commit touches one `YYYY-MM/<id>/` plus that experiment's
   lessons. `tools/`, `lib/` and root files change in commits of their own.
 - **Push only with `sh tools/push.sh`.** It rebases, checks every commit and retries. Never
-  `git reset` onto origin, never force: in 2026 a `reset --soft` in a shared checkout made later
-  commits silently revert other sessions' work.
+  `git reset` onto origin, never force: a soft reset in a shared checkout makes the next commit
+  silently revert other sessions' work.
 - **Raw output goes to R2.** `python3 tools/artifacts.py put <exp-dir> <dir> --run <name>` uploads it
   and writes `artifacts.lock.json`; `get` restores it. The bucket is public: nothing private goes
   there. Git takes the summaries the writeup cites: at most 1 MiB a file, 200 files and 10 MiB per
   experiment. Scratch goes in `<exp>/.work/` (gitignored; `lib.paths.work(__file__)`).
 - **No absolute paths.** `lib.paths.experiment(id)`, `spoke(name)`, `Path(__file__)`.
 - Code moves into `lib/` only when a second experiment needs it.
-- **WebGPU kernels come from [oaustegard/webgpu-kit](https://github.com/oaustegard/webgpu-kit), pinned.** Vendor a
-  release into the page, then import `./webgpu-kit/runtime.js` (`--only kernels.js` copies just the encoder modules):
-  `curl -sSfL https://raw.githubusercontent.com/oaustegard/webgpu-kit/v0.1.0/vendor.py | python3 - <exp>/web/webgpu-kit --version v0.1.0`.
-  The `vendor` check fails an edited copy, a stray file in it, or a lock off a release tag: change kernels in
-  webgpu-kit, release, vendor the new tag, rerun the page's parity check. A jsDelivr import
-  (`cdn.jsdelivr.net/gh/oaustegard/webgpu-kit@vX.Y.Z/...`) must pin a tag too; vendoring is the default because
-  the page and its headless checks then need no network. Never import from the 2026 repo's `_lib/wgsl/`.
+- **WebGPU kernels come from [oaustegard/webgpu-kit](https://github.com/oaustegard/webgpu-kit), vendored at a
+  release tag.** With `<tag>` the latest on its releases page,
+  `curl -sSfL https://raw.githubusercontent.com/oaustegard/webgpu-kit/<tag>/vendor.py | python3 - <exp>/web/webgpu-kit --version <tag>`
+  copies the library into the page with `webgpu-kit.lock.json` (tag, commit, sha256 per file), and the page
+  imports `./webgpu-kit/runtime.js` and `./webgpu-kit/kernels.js`. `tools/check.py` fails an edited copy, a
+  stray file in it, or a lock that names no release: change kernels in webgpu-kit, release, vendor the new tag.
+  webgpu-kit's README covers partial copies and CDN imports. Never import from `_lib/wgsl/` in
+  oaustegard/experiments, the 2026 repo.
 - Never edit INDEX.md, index.json, LESSONS.md, STALE.md, pages.json or series/: publish.yml
   generates them from every `exp.toml`.
 
