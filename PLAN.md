@@ -132,6 +132,7 @@ Raw run output goes to R2 at `austegard-media/experiment27/<id>/<run>/` with `to
 | evidence | `@evidence` dangling or mismatched (from `evidence.py`); required for `done` studies |
 | size | any section 5 limit; banned extension; absolute `/home/...` path in code |
 | pages | `web/*.html` with neither `[[pages]]` nor `unlisted`; missing `web/og.jpg` |
+| vendor | a vendored webgpu-kit copy differs from its `webgpu-kit.lock.json`, holds other files, or is pinned to anything but a release tag; a jsDelivr webgpu-kit import not pinned to a tag or full sha |
 | lessons | bad front matter; anchor without range and gap; over 150 words |
 | scope | commit touches more than one experiment dir, or touches a generated path |
 
@@ -204,6 +205,7 @@ Steps 1 to 11 of the bootstrap list are built. Where the build differs from the 
 | Red `main` | `check.yml` opens or comments on one issue titled "main is red" and closes it on the next green run. INDEX.md does not mark failing experiments. |
 | Page URLs | an experiment's `web/` is served at `austegard.com/experiment27/<id>/`; `site.py` reuses the 2026 listing template. |
 | Pages | publishing needs Settings → Pages → Source: GitHub Actions. The Muninn GitHub App cannot set it (403). |
+| Shared WebGPU code | `oaustegard/webgpu-kit` (v0.1.0, 2026-12-16), split from the 2026 `_lib/wgsl/` with its history. An experiment vendors a pinned release into `web/webgpu-kit/` with that repo's `vendor.py`; `check.py`'s ninth check, `vendor`, verifies the copy against its lock. `gpulease.py` stays in the 2026 repo. |
 
 Open: step 12 (one real experiment end to end, merging `pages.json` into the 2026 listing at
 austegard.com/experiments/, and the hub guard that denies a push bypassing `tools/push.sh`), the

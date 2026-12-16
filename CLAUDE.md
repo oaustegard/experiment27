@@ -38,6 +38,13 @@ git sparse-checkout add 2027-03/<id>          # each experiment you touch
   experiment. Scratch goes in `<exp>/.work/` (gitignored; `lib.paths.work(__file__)`).
 - **No absolute paths.** `lib.paths.experiment(id)`, `spoke(name)`, `Path(__file__)`.
 - Code moves into `lib/` only when a second experiment needs it.
+- **WebGPU kernels come from [oaustegard/webgpu-kit](https://github.com/oaustegard/webgpu-kit), pinned.** Vendor a
+  release into the page, then import `./webgpu-kit/runtime.js` (`--only kernels.js` copies just the encoder modules):
+  `curl -sSfL https://raw.githubusercontent.com/oaustegard/webgpu-kit/v0.1.0/vendor.py | python3 - <exp>/web/webgpu-kit --version v0.1.0`.
+  The `vendor` check fails an edited copy, a stray file in it, or a lock off a release tag: change kernels in
+  webgpu-kit, release, vendor the new tag, rerun the page's parity check. A jsDelivr import
+  (`cdn.jsdelivr.net/gh/oaustegard/webgpu-kit@vX.Y.Z/...`) must pin a tag too; vendoring is the default because
+  the page and its headless checks then need no network. Never import from the 2026 repo's `_lib/wgsl/`.
 - Never edit INDEX.md, index.json, LESSONS.md, STALE.md, pages.json or series/: publish.yml
   generates them from every `exp.toml`.
 

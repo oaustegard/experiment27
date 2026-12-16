@@ -6,12 +6,14 @@
   python3 tools/check.py --staged           what the staged commit touches, plus its scope
   python3 tools/check.py --range A..B       what commits A..B touch, plus each commit's scope
 
-Checks: layout, meta, writeup, evidence, size, pages, lessons, scope. Exit 1 on any
+Checks: layout, meta, writeup, evidence, size, pages, vendor, lessons, scope. Exit 1 on any
 failure. Each failure prints as `FAIL <check> <path>: <reason>`; under GitHub Actions
 it is also an ::error annotation.
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import re
 import sys
@@ -317,6 +319,64 @@ def check_pages(r: Report, m: Meta):
                        "no [[pages]] entry covers this page: list it, or add one with `unlisted = \"<why>\"`")
 
 
+# ---------------------------------------------------------------------- vendor
+# Shared WebGPU kernels live in oaustegard/webgpu-kit. An experiment depends on a pinned release by vendoring
+# it (that repo's vendor.py) into web/webgpu-kit/ with webgpu-kit.lock.json: tag, full sha, sha256 per file.
+WEBGPU_KIT = "https://github.com/oaustegard/webgpu-kit"
+VENDOR_LOCK = "webgpu-kit.lock.json"
+RELEASE_TAG = re.compile(r"v\d+\.\d+\.\d+")
+FULL_SHA = re.compile(r"[0-9a-f]{40}")
+CDN_PIN = re.compile(r"cdn\.jsdelivr\.net/gh/oaustegard/webgpu-kit(@[^/\"'`\s]*)?")
+
+
+def vendor_errors(d: Path) -> list[tuple[str, str]]:
+    """(where, why) for a vendored webgpu-kit directory that does not match its lock."""
+    lf, rel = d / VENDOR_LOCK, d.relative_to(ROOT).as_posix()
+    try:
+        lock = json.loads(lf.read_text(encoding="utf-8"))
+        files = dict(lock["files"])
+    except (ValueError, KeyError, TypeError) as e:
+        return [(f"{rel}/{VENDOR_LOCK}", f"unreadable lock ({e})")]
+    errs, v = [], lock.get("version")
+    if lock.get("source") != WEBGPU_KIT:
+        errs.append((f"{rel}/{VENDOR_LOCK}", f"source must be {WEBGPU_KIT}"))
+    if not RELEASE_TAG.fullmatch(str(v)):
+        errs.append((f"{rel}/{VENDOR_LOCK}", f"version {v!r} is not a release tag (vX.Y.Z)"))
+    if not FULL_SHA.fullmatch(str(lock.get("commit"))):
+        errs.append((f"{rel}/{VENDOR_LOCK}", "commit must be the full 40-character sha"))
+    for f, h in files.items():
+        p = d / f
+        if not p.is_file():
+            errs.append((f"{rel}/{f}", "in the lock, missing on disk"))
+        elif "sha256:" + hashlib.sha256(p.read_bytes()).hexdigest() != h:
+            errs.append((f"{rel}/{f}", f"differs from webgpu-kit {v}: change kernels in webgpu-kit, release, "
+                                       "and vendor the new tag; never edit the copy"))
+    for p in sorted(d.rglob("*")):
+        f = p.relative_to(d).as_posix()
+        if p.is_file() and f != VENDOR_LOCK and f not in files:
+            errs.append((f"{rel}/{f}", f"not part of webgpu-kit {v}; the experiment's own code goes outside {rel}/"))
+    return errs
+
+
+def check_vendor(r: Report, m: Meta):
+    for lf in sorted((ROOT / m.path).rglob(VENDOR_LOCK)):
+        for where, why in vendor_errors(lf.parent):
+            r.fail("vendor", where, why)
+    for f in exp_files(m):
+        if f.suffix.lower() not in CODE_EXT | {".html", ".htm"} or f.name == VENDOR_LOCK:
+            continue
+        try:
+            text = f.read_text(encoding="utf-8")
+        except (UnicodeDecodeError, OSError):
+            continue
+        for mm in CDN_PIN.finditer(text):
+            pin = (mm.group(1) or "@")[1:]
+            if not (RELEASE_TAG.fullmatch(pin) or FULL_SHA.fullmatch(pin)):
+                line = text[:mm.start()].count("\n") + 1
+                r.fail("vendor", f"{f.relative_to(ROOT).as_posix()}:{line}",
+                       f"webgpu-kit from jsDelivr at {pin or 'no version'!r}: pin a release tag (@vX.Y.Z) or a full sha")
+
+
 # --------------------------------------------------------------------- lessons
 def check_lessons(r: Report, only: set[str] | None = None):
     known_exps = experiment_ids()
@@ -436,6 +496,7 @@ def run_experiments(r: Report, ids: list[str] | None):
         check_evidence(r, m)
         check_size(r, m)
         check_pages(r, m)
+        check_vendor(r, m)
 
 
 def touched_ids(paths) -> tuple[list[str], set[str]]:

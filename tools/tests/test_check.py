@@ -203,6 +203,42 @@ class CheckTests(unittest.TestCase):
         code, out = r.check()
         self.assertEqual(code, 0, out)
 
+    # vendor
+    def _vendored(self, r, d, version="v0.1.0"):
+        import hashlib
+        files = {"runtime.js": "export const A = 1;\n", "kernels.js": 'import { A } from "./runtime.js";\n'}
+        lock = {"source": "https://github.com/oaustegard/webgpu-kit", "version": version,
+                "commit": "f3383c1893d76ef24f922bf52f3b7beed3fc36a7", "files": {}}
+        for f, t in files.items():
+            r.write(f"{d}/web/webgpu-kit/{f}", t)
+            lock["files"][f] = "sha256:" + hashlib.sha256(t.encode()).hexdigest()
+        r.write(f"{d}/web/webgpu-kit/webgpu-kit.lock.json", json.dumps(lock))
+        r.write(f"{d}/web/engine.js", 'import { SeqEngine } from "./webgpu-kit/runtime.js";\n')
+
+    def test_vendor_pinned_copy_passes(self):
+        r = Repo(); d = r.experiment(); self._vendored(r, d)
+        code, out = r.check()
+        self.assertEqual(code, 0, out)
+
+    def test_vendor_edited_copy(self):
+        r = Repo(); d = r.experiment(); self._vendored(r, d)
+        r.write(f"{d}/web/webgpu-kit/kernels.js", "// patched in place\n")
+        self.assertFails(r, "vendor", "differs from webgpu-kit v0.1.0")
+
+    def test_vendor_extra_file_and_branch_version(self):
+        r = Repo(); d = r.experiment(); self._vendored(r, d, version="main")
+        r.write(f"{d}/web/webgpu-kit/mine.js", "")
+        self.assertFails(r, "vendor", "not a release tag")
+        self.assertFails(r, "vendor", "mine.js")
+
+    def test_vendor_cdn_import_must_pin_a_release(self):
+        r = Repo(); d = r.experiment()
+        r.write(f"{d}/web/a.js", 'import { SeqEngine } from "https://cdn.jsdelivr.net/gh/oaustegard/webgpu-kit@main/runtime.js";\n')
+        self.assertFails(r, "vendor", "pin a release tag")
+        r.write(f"{d}/web/a.js", 'import { SeqEngine } from "https://cdn.jsdelivr.net/gh/oaustegard/webgpu-kit@v0.1.0/runtime.js";\n')
+        code, out = r.check()
+        self.assertEqual(code, 0, out)
+
     # lessons
     def lesson(self, r, name, fm, body="Claim, number, what to do instead."):
         r.write(f"lessons/{name}.md", f"+++\n{fm}\n+++\n{body}\n")
