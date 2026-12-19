@@ -1,12 +1,12 @@
 # experiment27
 
-Research and build experiments that Oskar Austegard runs with Muninn, his Claude-based assistant, starting in 2027. Each experiment is one directory, `YYYY-MM/<id>/`, named for the month it started. The experiments from 2026 stay in [oaustegard/experiments](https://github.com/oaustegard/experiments).
+Research and build experiments that Oskar Austegard runs with Muninn, his Claude-based assistant, starting in 2027. Each experiment is one directory, `YYYY-MM/<id>/`, named for the month it started. The experiments from 2026 are in [oaustegard/experiments](https://github.com/oaustegard/experiments).
 
 - [INDEX.md](INDEX.md) lists every experiment, newest first, with its answer or, while it runs, its question.
 - [LESSONS.md](LESSONS.md) lists the methods, gotchas, negative results and published constants that the experiments produced, one file each under [`lessons/`](lessons/). [`lessons/2026/`](lessons/2026/) holds 629 lessons imported from the 2026 repo.
-- Interactive pages are served at [experiment27.austegard.com](https://experiment27.austegard.com/), and listed with the 2026 pages at [experiments.austegard.com](https://experiments.austegard.com/).
+- Interactive pages, an experiment's `web/` files listed under `[[pages]]` in its `exp.toml`, are served at [experiment27.austegard.com](https://experiment27.austegard.com/)`/<id>/` and listed with the 2026 pages at [experiments.austegard.com](https://experiments.austegard.com/).
 
-Both lists are generated from the experiments on every push, so they always match the directories.
+INDEX.md and LESSONS.md are generated from the experiments on every push, so they always match the directories.
 
 ## One experiment
 
