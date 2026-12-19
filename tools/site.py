@@ -27,6 +27,7 @@ from pages import SITE, pages_of  # noqa: E402
 REPO = "https://github.com/oaustegard/experiment27"
 HOME = "https://austegard.com"  # the main site, whose CSS, fonts and scripts the listing borrows
 EXPERIMENTS = "https://experiments.austegard.com/"  # the index of every set, 2026 and 2027
+INDEX_CARD = "og.jpg"  # the listing's link preview, served from tools/index-card.jpg (node tools/og.mjs --index)
 WEB = {".html", ".htm", ".js", ".mjs", ".css", ".json", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".avif",
        ".ico", ".woff", ".woff2", ".ttf", ".otf", ".wasm", ".mp3", ".mp4", ".webm", ".txt", ".pdf", ".gz", ".ktx2",
        ".glb", ".webmanifest", ".wav", ".ogg"}
@@ -90,6 +91,11 @@ def build(out: Path) -> int:
             else:
                 copy_file(img, out / p["image_site_path"])
             rows.append(p)
+    card = ROOT / "tools" / "index-card.jpg"
+    if card.is_file():
+        shutil.copy2(card, out / INDEX_CARD)
+    else:
+        errors.append("tools/index-card.jpg (the index page's link-preview image) does not exist: node tools/og.mjs --index")
     if errors:
         print("site: errors\n  " + "\n  ".join(errors), file=sys.stderr)
         return 1
@@ -136,6 +142,12 @@ def index_html(rows):
 <meta property="og:type" content="website">
 <meta property="og:title" content="Experiments 2027">
 <meta property="og:description" content="Every interactive page from the oaustegard/experiment27 repository, newest first.">
+<meta property="og:url" content="{SITE}">
+<meta property="og:image" content="{SITE}{INDEX_CARD}">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Experiments 2027">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f0f1eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12140f" media="(prefers-color-scheme: dark)">

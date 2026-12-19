@@ -2,6 +2,7 @@
 // of the page in a card with its title and blurb, written where tools/check.py expects it
 // (`image`, else og.jpg beside the page). Ported from oaustegard/experiments _lib/og_cards.mjs.
 //   NODE_PATH=$(npm root -g) node tools/og.mjs <exp-dir> [--force]
+//   NODE_PATH=$(npm root -g) node tools/og.mjs --index    the index page's card, tools/index-card.jpg (tools/site.py ships it)
 // Per page, an `og` table in [[pages]] tunes it: og = {mode = "text"} skips the screenshot
 // (a page that renders blank headless), og = {wait = 6000} waits longer, og = {viewport = [w, h]}.
 import {createRequire} from 'node:module';
@@ -15,9 +16,14 @@ const {chromium} = require('playwright');
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const expDir = args.find(a => !a.startsWith('--'));
-if (!expDir) { console.error('usage: node tools/og.mjs <exp-dir> [--force]'); process.exit(2); }
-const force = args.includes('--force');
-const pages = JSON.parse(execFileSync('python3', [join(ROOT, 'tools/pages.py'), resolve(expDir)], {encoding: 'utf8'}));
+const indexCard = args.includes('--index');
+if (!expDir && !indexCard) { console.error('usage: node tools/og.mjs <exp-dir> [--force] | --index'); process.exit(2); }
+const force = args.includes('--force') || indexCard;
+const pages = indexCard
+  ? [{slug: 'index', image_src: 'tools/index-card.jpg', og: {mode: 'text'}, title: 'Experiments 2027',
+      blurb: 'Every interactive page from Muninn\'s 2027 experiments, newest first.',
+      experiment: 'experiment27.austegard.com'}]
+  : JSON.parse(execFileSync('python3', [join(ROOT, 'tools/pages.py'), resolve(expDir)], {encoding: 'utf8'}));
 if (!pages.length) { console.log('og: no listed pages'); process.exit(0); }
 
 const MIME = {'.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.css': 'text/css',
