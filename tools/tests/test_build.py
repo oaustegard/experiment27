@@ -46,7 +46,7 @@ class BuildTests(unittest.TestCase):
         index = (r.root / "INDEX.md").read_text()
         self.assertLess(index.index("y-again"), index.index("x-vs-y"))  # newest first
         self.assertIn("Yes, by 0.05 nDCG@10.", index)
-        self.assertIn("https://austegard.com/experiment27/x-vs-y/", index)
+        self.assertIn("https://experiment27.austegard.com/x-vs-y/", index)
         self.assertIn("x-vs-y--fold-leak", (r.root / "LESSONS.md").read_text())
         self.assertIn("1 imported lessons", (r.root / "LESSONS.md").read_text())
         series = (r.root / "series/xy.md").read_text()
@@ -54,8 +54,8 @@ class BuildTests(unittest.TestCase):
         stale = (r.root / "STALE.md").read_text()
         self.assertIn("y-again", stale)  # committed today, but --today is 2027-03-01
         pages = json.loads((r.root / "pages.json").read_text())["pages"]
-        self.assertEqual(pages[0]["url"], "https://austegard.com/experiment27/x-vs-y/")
-        self.assertEqual(pages[0]["image"], "https://austegard.com/experiment27/x-vs-y/og.jpg")
+        self.assertEqual(pages[0]["url"], "https://experiment27.austegard.com/x-vs-y/")
+        self.assertEqual(pages[0]["image"], "https://experiment27.austegard.com/x-vs-y/og.jpg")
         # the generated files are allowed at the root, and an agent commit touching them is not
         code, out = r.check()
         self.assertEqual(code, 0, out)
@@ -66,12 +66,12 @@ class BuildTests(unittest.TestCase):
         res = subprocess.run([sys.executable, "tools/site.py", str(out)], cwd=r.root, capture_output=True, text=True)
         self.assertEqual(res.returncode, 0, res.stderr)
         page = (out / "x-vs-y/index.html").read_text()
-        self.assertIn('og:image" content="https://austegard.com/experiment27/x-vs-y/og.jpg"', page)
+        self.assertIn('og:image" content="https://experiment27.austegard.com/x-vs-y/og.jpg"', page)
         self.assertTrue((out / "x-vs-y/app.js").is_file())
         self.assertTrue((out / "x-vs-y/og.jpg").is_file())
         self.assertIn('href="x-vs-y/"', (out / "index.html").read_text())
         self.assertIn("X vs Y | live", json.loads((out / "pages.json").read_text())["pages"][0]["title"])
-        self.assertIn("experiment27/x-vs-y/", (out / "sitemap.xml").read_text())
+        self.assertIn("https://experiment27.austegard.com/x-vs-y/", (out / "sitemap.xml").read_text())
 
     def test_site_fails_on_missing_image(self):
         r = fixture()

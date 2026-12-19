@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build the Pages site, served at https://austegard.com/experiment27/, from every experiment's [[pages]].
+"""Build the site, served at https://experiment27.austegard.com/ (Cloudflare Pages), from every experiment's [[pages]].
 
   python3 tools/site.py [OUT]     (default OUT: _site)
 
@@ -7,7 +7,7 @@ For each experiment with at least one listed page, copies its web/ directory's w
 OUT/<id>/ (so relative links between its pages keep working) and its link-preview images.
 A listed HTML page without og:image gets Open Graph tags; a page without a charset gets one.
 Writes OUT/index.html (the listing), OUT/sitemap.xml, OUT/pages.json (every listed page with
-title and blurb, the schema the austegard.com search crawler reads) and OUT/.nojekyll.
+title and blurb, the schema the austegard.com search crawler reads) and OUT/404.html.
 Exits 1 when a listed page or its image is missing. Ported from the 2026 repo's pages_site.py.
 """
 from __future__ import annotations
@@ -25,6 +25,8 @@ from exp import ROOT, experiment_ids, load_meta  # noqa: E402
 from pages import SITE, pages_of  # noqa: E402
 
 REPO = "https://github.com/oaustegard/experiment27"
+HOME = "https://austegard.com"  # the main site, whose CSS, fonts and scripts the listing borrows
+EXPERIMENTS = "https://experiments.austegard.com/"  # the index of every set, 2026 and 2027
 WEB = {".html", ".htm", ".js", ".mjs", ".css", ".json", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".avif",
        ".ico", ".woff", ".woff2", ".ttf", ".otf", ".wasm", ".mp3", ".mp4", ".webm", ".txt", ".pdf", ".gz", ".ktx2",
        ".glb", ".webmanifest", ".wav", ".ogg"}
@@ -91,7 +93,8 @@ def build(out: Path) -> int:
     if errors:
         print("site: errors\n  " + "\n  ".join(errors), file=sys.stderr)
         return 1
-    (out / ".nojekyll").write_text("")
+    # Without a top-level 404.html, Cloudflare Pages serves index.html with status 200 for every missing path.
+    (out / "404.html").write_text(NOT_FOUND, encoding="utf-8")
     (out / "index.html").write_text(index_html(rows), encoding="utf-8")
     urls = [SITE] + [p["url"] for p in rows]
     xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
@@ -106,8 +109,8 @@ def build(out: Path) -> int:
 
 
 def index_html(rows):
-    """The listing at austegard.com/experiment27/, in the site's own style (CSS, fonts and scripts load from the
-    same origin), ported from the 2026 repo's pages_site.py. austegard.com/experiments/ stays the one listing on
+    """The listing at experiment27.austegard.com, in austegard.com's style (its CSS, fonts and scripts load from
+    there), ported from the 2026 repo's pages_site.py. experiments.austegard.com stays the one listing on
     the site; this page is the 2027 repo's own."""
     esc = html.escape
     rows = sorted(rows, key=lambda p: p["title"].lower())
@@ -136,20 +139,19 @@ def index_html(rows):
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f0f1eb" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#12140f" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="/favicon.ico" sizes="any">
-<link rel="apple-touch-icon" href="/images/apple-touch-icon.png">
-<link rel="manifest" href="/site.webmanifest">
-<link rel="preload" href="/fonts/fraunces-roman.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/styles/style.css">
+<link rel="icon" href="{HOME}/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="{HOME}/images/apple-touch-icon.png">
+<link rel="preload" href="{HOME}/fonts/fraunces-roman.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{HOME}/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{HOME}/styles/style.css">
 <style>.ext-mark{{color:var(--dim,#6b7069);font-weight:400}}</style>
-<script src="/scripts/weather.js" defer></script>
+<script src="{HOME}/scripts/weather.js" defer></script>
 </head>
 <body data-sheet="band" style="--band-h:200px">
 <a class="skip" href="#main">Skip to the content</a>
 <header class="sheet-bar">
   <div class="in">
-    <nav class="crumbs" aria-label="Breadcrumb"><a href="/"><b lang="nb">Kartblad</b> Flat&oslash;y</a><span class="sep" aria-hidden="true">/</span><a href="/experiments/">Experiments</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">2027</span></nav>
+    <nav class="crumbs" aria-label="Breadcrumb"><a href="{HOME}/"><b lang="nb">Kartblad</b> Flat&oslash;y</a><span class="sep" aria-hidden="true">/</span><a href="{EXPERIMENTS}">Experiments</a><span class="sep" aria-hidden="true">/</span><span aria-current="page">2027</span></nav>
     <p class="coords">60.537&deg; N 5.269&deg; E</p>
   </div>
 </header>
@@ -161,12 +163,12 @@ def index_html(rows):
       <h1>Experiments 2027</h1>
       <p class="lede">Every interactive page from the 2027 experiments repo, newest first: {n} of them</p>
     </header>
-    <p class="measure">Pages from the <a class="ext" rel="noopener" href="{REPO}">oaustegard/experiment27</a> repository, generated from it on each push. Each experiment&rsquo;s writeup, code and data are in its directory, listed under Writeups. Pages from 2026 are at <a href="/experiments/">Experiments</a>.</p>
+    <p class="measure">Pages from the <a class="ext" rel="noopener" href="{REPO}">oaustegard/experiment27</a> repository, generated from it on each push. Each experiment&rsquo;s writeup, code and data are in its directory, listed under Writeups. Pages from 2026, and this list with them, are at <a href="{EXPERIMENTS}">Experiments</a>.</p>
     <div class="sort-ctl" role="group" aria-label="Order of the experiments" hidden><span class="kicker">Order</span><button type="button" data-sort="new" aria-controls="tools-list" aria-pressed="true">Newest</button><button type="button" data-sort="az" aria-controls="tools-list" aria-pressed="false">A&ndash;Z</button></div>
     <ul class="place-list" id="tools-list">
 {items}
     </ul>
-    <script src="/scripts/sort-list.js" defer></script>
+    <script src="{HOME}/scripts/sort-list.js" defer></script>
 
     <h2 id="h-readmes">Writeups</h2>
     <p class="measure">Each experiment&rsquo;s directory on GitHub, with its writeup, code and data.</p>
@@ -179,7 +181,7 @@ def index_html(rows):
   <svg class="oscar" viewBox="0 0 64 40" role="img" aria-label="Scram!"><svg x="0" y="0" width="64" height="64" viewBox="0 0 16 16"><use href="#oscar"/></svg></svg>
   <div class="in">
     <div class="foot-row">
-      <p><a href="/">austegard.com</a> &middot; <a href="/tools.html">Tools</a> &middot; <a href="/blog/">Blog</a> &middot; <a href="/feed.xml">Feed</a></p>
+      <p><a href="{HOME}/">austegard.com</a> &middot; <a href="{HOME}/tools.html">Tools</a> &middot; <a href="{HOME}/blog/">Blog</a> &middot; <a href="{HOME}/feed.xml">Feed</a></p>
       <p class="attrib">Kartdata &copy; Kartverket (CC BY 4.0)</p>
     </div>
   </div>
@@ -189,6 +191,21 @@ def index_html(rows):
 </html>
 """
 
+
+NOT_FOUND = """<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Not found | Experiments 2027</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:36rem;margin:4rem auto;padding:0 1rem}</style>
+</head>
+<body>
+<h1>Not found</h1>
+<p>There is no page at this address. The <a href="/">2027 index</a> lists every page.</p>
+</body>
+</html>
+"""
 
 
 if __name__ == "__main__":

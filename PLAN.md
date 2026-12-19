@@ -152,7 +152,7 @@ No PRs means CI cannot block a push. **[amended]** Two write paths bypass every 
 | README index, pages.json, `og/`, experiments-atlas | not carried; generated |
 | Experiment dirs | none moved; referenced as `2026:<dir>` |
 
-Pages: experiment27 deploys its own Pages site at `austegard.com/experiment27/<id>/` and publishes `pages.json` in the 2026 schema. The 2026 `pages_site.py` merges that file as `url` entries (a type it already supports) on a daily schedule, so `austegard.com/experiments/` stays the single listing, the search crawler is unchanged and no 2026 URL moves. The 2026 repo gets a README banner and is otherwise frozen to maintenance of existing pages.
+Pages: experiment27 deploys its own Pages site at `experiment27.austegard.com/<id>/` and publishes `pages.json` in the 2026 schema. The 2026 `pages_site.py` merges that file as `url` entries (a type it already supports) on a daily schedule, so `austegard.com/experiments/` stays the single listing, the search crawler is unchanged and no 2026 URL moves. The 2026 repo gets a README banner and is otherwise frozen to maintenance of existing pages.
 
 ## 9. Day-one bootstrap, in order
 
@@ -186,7 +186,7 @@ Pages: experiment27 deploys its own Pages site at `austegard.com/experiment27/<i
 
 | Decision | Recommendation |
 |---|---|
-| Pages URL: `austegard.com/experiment27/<id>/` (own Pages site, merged into the `/experiments/` listing) or under `/experiments/` (cross-repo deploy) | `/experiment27/<id>/`: no cross-repo deploy, no 2026 URL moves |
+| Pages URL: `experiment27.austegard.com/<id>/` (own Pages site, merged into the `/experiments/` listing) or under `/experiments/` (cross-repo deploy) | `/experiment27/<id>/`: no cross-repo deploy, no 2026 URL moves |
 | Visibility | public, as 2026: Pages and blog links need it |
 | Month buckets `2027-MM/<id>/` or a flat root | buckets: 324 dirs in the 2026 repo's first 4.6 months (about 70 a month) puts a flat root past 800 by year end |
 | Where shared WebGPU code (`_lib/wgsl`, `gpulease.py`) goes | a new `oaustegard/webgpu-kit` repo, alongside the gpu-bridge infra moving out |
@@ -203,8 +203,8 @@ Steps 1 to 11 of the bootstrap list are built. Where the build differs from the 
 | 2026 import | 629 lessons: 600 METHODS.md units (bullets inside an H3 block stay with that block, which is why the count is below Fable's 806 bullets) and 29 ANCHORS.md rows and sections. Every non-blank METHODS.md line outside the three skipped sections is in exactly one lesson. The 314 rows of the 2026 README index are in `lessons/2026/experiments.json`, so `prior.py` also finds 2026 experiments. |
 | `prior.py` | BM25 only. On the five 2026 rediscovery cases, judged strictly, it finds 4/5 at rank 5 and 5/5 at rank 10 (`tools/tests/test_prior.py`). The miss is the ITQ case at rank 7, a vocabulary gap that the 2026 dense arm closed. Adding a dense arm is open. |
 | Red `main` | `check.yml` opens or comments on one issue titled "main is red" and closes it on the next green run. INDEX.md does not mark failing experiments. |
-| Page URLs | an experiment's `web/` is served at `austegard.com/experiment27/<id>/`; `site.py` reuses the 2026 listing template. |
-| Pages | publishing needs Settings → Pages → Source: GitHub Actions. The Muninn GitHub App cannot set it (403). |
+| Page URLs | an experiment's `web/` is served at `experiment27.austegard.com/<id>/`; `site.py` reuses the 2026 listing template. |
+| Pages | `publish.yml` deploys to the Cloudflare Pages project `experiment27` with the repo secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. |
 | Shared WebGPU code | `oaustegard/webgpu-kit` (v0.1.0, 2026-12-16), split from the 2026 `_lib/wgsl/` with its history. An experiment vendors a pinned release into `web/webgpu-kit/` with that repo's `vendor.py`; `check.py`'s ninth check, `vendor`, verifies the copy against its lock. `gpulease.py` stays in the 2026 repo. |
 
 Open: step 12 (one real experiment end to end, merging `pages.json` into the 2026 listing at

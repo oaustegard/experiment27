@@ -1,10 +1,12 @@
 name: publish
 
 # Regenerates the listings (INDEX.md, index.json, LESSONS.md, STALE.md, pages.json, series/)
-# and commits them to main as github-actions[bot], then builds and deploys the Pages site at
-# https://austegard.com/experiment27/. Agents never write the generated files, so this
-# commit cannot conflict with theirs. The daily run ages STALE.md.
-# Requires Settings -> Pages -> Source: GitHub Actions.
+# and commits them to main as github-actions[bot], then builds the site and deploys it to
+# https://experiment27.austegard.com/ (Cloudflare Pages project experiment27); `wrangler pages
+# deploy` uploads only files whose hash changed. Agents never write the generated files, so the
+# listings commit cannot conflict with theirs. The daily run ages STALE.md.
+# Secrets: CLOUDFLARE_API_TOKEN (Pages: Edit) and CLOUDFLARE_ACCOUNT_ID.
+# experiments.austegard.com, the index of the 2026 and 2027 sets, reads pages.json from main.
 
 on:
   push:
@@ -15,8 +17,6 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: publish
@@ -61,17 +61,14 @@ jobs:
         with:
           python-version: '3.12'
       - run: python3 tools/site.py _site
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/setup-node@v4
         with:
-          path: _site
-
-  deploy:
-    needs: site
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+          node-version: 22
+      - name: Deploy changed files to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: >-
+          npx -y wrangler@4 pages deploy _site --project-name=experiment27 --branch=main
+          --commit-hash="$(git rev-parse HEAD)" --commit-message="$(git log -1 --format=%s | head -c 300)"

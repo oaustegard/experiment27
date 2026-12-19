@@ -3,7 +3,7 @@
 
   python3 tools/pages.py <exp-dir>    print the experiment's listed pages as JSON (used by tools/og.mjs)
 
-An experiment's web/ directory is served at https://austegard.com/experiment27/<id>/,
+An experiment's web/ directory is served at https://experiment27.austegard.com/<id>/,
 so `path = "web/"` is that URL and `path = "web/demo.html"` is <id>/demo.html.
 """
 from __future__ import annotations
@@ -15,7 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from exp import ROOT, Meta, as_date, load_meta  # noqa: E402
 
-SITE = "https://austegard.com/experiment27/"
+SITE = "https://experiment27.austegard.com/"
 
 
 def page_image(m: Meta, p: dict) -> str:

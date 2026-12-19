@@ -4,7 +4,7 @@ Research and build experiments that Oskar Austegard runs with Muninn, his Claude
 
 - [INDEX.md](INDEX.md) lists every experiment, newest first, with its answer or, while it runs, its question.
 - [LESSONS.md](LESSONS.md) lists the methods, gotchas, negative results and published constants that the experiments produced, one file each under [`lessons/`](lessons/). [`lessons/2026/`](lessons/2026/) holds 629 lessons imported from the 2026 repo.
-- Interactive pages are served at [austegard.com/experiment27/](https://austegard.com/experiment27/).
+- Interactive pages are served at [experiment27.austegard.com](https://experiment27.austegard.com/), and listed with the 2026 pages at [experiments.austegard.com](https://experiments.austegard.com/).
 
 Both lists are generated from the experiments on every push, so they always match the directories.
 
