@@ -128,10 +128,10 @@ Raw run output goes to R2 at `austegard-media/experiment27/<id>/<run>/` with `to
 |---|---|
 | layout | root file outside the allowlist; dir not `YYYY-MM/<id>`; duplicate id |
 | meta | `exp.toml` missing or invalid; unknown tag; `done` without `answer`, `lessons`/`no_lessons`, or `prior`/`prior_none` |
-| writeup | README sections wrong for `kind`; Answer over 250 words or without a number (from `results_lint.py`) |
+| writeup | README missing, or a `RESULTS.md` beside it; README sections wrong for `kind`; Answer over 250 words or without a number (from `results_lint.py`) |
 | evidence | `@evidence` dangling or mismatched (from `evidence.py`); required for `done` studies |
 | size | any section 5 limit; banned extension; absolute `/home/...` path in code |
-| pages | `web/*.html` with neither `[[pages]]` nor `unlisted`; missing `web/og.jpg` |
+| pages | `web/*.html` with neither `[[pages]]` nor `unlisted`; missing `web/og.jpg`; a URL or link that names `web/` (it is served at `<id>/`) |
 | vendor | a vendored webgpu-kit copy differs from its `webgpu-kit.lock.json`, holds other files, or is pinned to anything but a release tag; a jsDelivr webgpu-kit import not pinned to a tag or full sha |
 | lessons | bad front matter; anchor without range and gap; over 150 words |
 | scope | commit touches more than one experiment dir, or touches a generated path |

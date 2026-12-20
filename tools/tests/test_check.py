@@ -138,6 +138,10 @@ class CheckTests(unittest.TestCase):
         r = Repo(); r.experiment(readme=GOOD_README.replace("## Findings", "## Results"))
         self.assertFails(r, "writeup", "must be 'Findings'")
 
+    def test_writeup_no_results_md(self):
+        r = Repo(); d = r.experiment(); r.write(f"{d}/RESULTS.md", "# Results\n")
+        self.assertFails(r, "writeup", "not in a RESULTS.md")
+
     def test_writeup_running_is_lenient(self):
         r = Repo()
         r.experiment(toml=GOOD_TOML.format(id="x-vs-y", started="2027-01-14").replace('"done"', '"running"'),
@@ -200,6 +204,27 @@ class CheckTests(unittest.TestCase):
         d = r.experiment(toml=GOOD_TOML.format(id="x-vs-y", started="2027-01-14")
                          + '\n[[pages]]\npath = "web/bench.html"\nunlisted = "bench harness"\n')
         r.write(f"{d}/web/bench.html", "<html></html>")
+        code, out = r.check()
+        self.assertEqual(code, 0, out)
+
+    def test_pages_url_names_web(self):
+        r = Repo()
+        d = r.experiment(readme=GOOD_README.replace(
+            "Ran it.", "Ran it at https://experiment27.austegard.com/x-vs-y/web/demo.html."))
+        self.assertFails(r, "pages", "drop the web/ segment")
+        r.write(f"{d}/README.md", GOOD_README.replace(
+            "Ran it.", "Ran it at https://experiment27.austegard.com/x-vs-y/demo.html, source in "
+                       "https://github.com/oaustegard/experiment27/tree/main/2027-01/x-vs-y/web/."))
+        code, out = r.check()
+        self.assertEqual(code, 0, out)
+
+    def test_pages_root_relative_link_names_web(self):
+        r = Repo()
+        d = r.experiment(toml=GOOD_TOML.format(id="x-vs-y", started="2027-01-14")
+                         + '\n[[pages]]\npath = "web/bench.html"\nunlisted = "bench harness"\n')
+        r.write(f"{d}/web/bench.html", '<html><a href="/x-vs-y/web/other.html">o</a></html>')
+        self.assertFails(r, "pages", "bench.html:1")
+        r.write(f"{d}/web/bench.html", '<html><a href="/x-vs-y/other.html">o</a></html>')
         code, out = r.check()
         self.assertEqual(code, 0, out)
 

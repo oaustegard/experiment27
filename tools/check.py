@@ -44,6 +44,11 @@ TITLE_MAX, ANSWER_MAX, APPLIES_MAX, LESSON_WORDS = 80, 240, 200, 150
 STUDY_H2 = ["Answer", "Findings", "Method", "Log"]
 BUILD_H2 = ["What it is", "Try it", "How it works", "Log"]
 ANSWER_MAX_WORDS = 250
+# web/ is served at experiment27.austegard.com/<id>/, so a public URL never has a web/ segment.
+SITE_WEB = re.compile(r"experiment27\.austegard\.com/(?:[\w.~-]+/)*web(?![\w.~-])")
+ROOT_WEB = re.compile(r"""["'(]/(?:[\w.~-]+/)+web(?![\w.~-])""")  # a root-relative link, in a page's own files
+QUOTES = "\"'("
+URL_TEXT_EXT = {".md", ".html", ".htm", ".js", ".mjs", ".css", ".json", ".toml", ".py", ".txt", ".svg", ".webmanifest"}
 
 
 class Report:
@@ -211,6 +216,10 @@ def check_writeup(r: Report, m: Meta):
     if not f.is_file():
         r.fail("writeup", f"{m.path}/README.md", "every experiment has a README.md writeup")
         return
+    for g in exp_files(m):
+        if g.name.lower() == "results.md":
+            r.fail("writeup", g.relative_to(ROOT).as_posix(),
+                   "the writeup is README.md: put the answer and findings there, not in a RESULTS.md")
     listed = any(not p.get("unlisted") for p in m.get("pages") or [] if isinstance(p, dict))
     for e in writeup_errors(f.read_text(encoding="utf-8"), m.get("kind"), m.get("status"), listed):
         r.fail("writeup", f"{m.path}/README.md", e)
@@ -317,6 +326,25 @@ def check_pages(r: Report, m: Meta):
             if not any(html == c or c in html.parents for c in covered):
                 r.fail("pages", html.relative_to(ROOT).as_posix(),
                        "no [[pages]] entry covers this page: list it, or add one with `unlisted = \"<why>\"`")
+    check_web_urls(r, m)
+
+
+def check_web_urls(r: Report, m: Meta):
+    """web/ is deployed as the experiment's path, so no URL or link names it: <id>/x.html, not <id>/web/x.html."""
+    for f in exp_files(m):
+        if f.suffix.lower() not in URL_TEXT_EXT or f.stat().st_size >= MAX_WEB_FILE:
+            continue
+        try:
+            text = f.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue
+        inner = f.relative_to(ROOT / m.path).parts
+        hit = SITE_WEB.search(text) or (ROOT_WEB.search(text) if inner[0] == "web" else None)
+        if hit:
+            line = text[:hit.start()].count("\n") + 1
+            r.fail("pages", f"{f.relative_to(ROOT).as_posix()}:{line}",
+                   f"{hit.group(0).lstrip(QUOTES)!r} names web/, which is served at "
+                   f"experiment27.austegard.com/{m.id}/: drop the web/ segment")
 
 
 # ---------------------------------------------------------------------- vendor

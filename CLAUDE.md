@@ -51,7 +51,9 @@ git sparse-checkout add 2027-03/<id>          # each experiment you touch
 
 ## Finish
 
-1. `README.md` for a study: `## Answer` (under 250 words, with its numbers, rewritten each round),
+1. **Every experiment has a `README.md`, and it is the writeup.** There is no `RESULTS.md`: what the 2026
+   repo put in RESULTS.md goes in the README, which is what GitHub shows when someone opens the folder.
+   A study's README: `## Answer` (under 250 words, with its numbers, rewritten each round),
    `## Findings` (numbered, by weight), `## Method`, `## Log` (append-only, one H3 per round). For a
    build or port: `## What it is`, `## Try it` (if it has a page), `## How it works`, `## Log`.
    Put `<!-- @evidence[[results/x.json#key]] -->` after each number; `tools/check.py` compares the
@@ -68,6 +70,9 @@ git sparse-checkout add 2027-03/<id>          # each experiment you touch
 5. A page: `[[pages]]` with `path` under `web/`, `title`, `blurb`, `added`; then
    `NODE_PATH=$(npm root -g) node tools/og.mjs <exp-dir>` for its preview image. A web page that is
    not for readers gets `[[pages]] path = "web/x.html"` and `unlisted = "why"`.
+   **`web/` never appears in a URL.** publish.yml deploys the contents of `web/` as the experiment's
+   path: `web/index.html` is `experiment27.austegard.com/<id>/` and `web/demo.html` is `<id>/demo.html`.
+   Links in the README, the pages and anywhere else drop the `web/` segment.
 
 ## When CI is red
 
