@@ -461,6 +461,26 @@ def _bm(s, p):
     return [-x % p for x in C[1:l + 1]]
 
 
+def decide_order(chain, claim):
+    """Claim: some linear recurrence of order <= r holds for every n >= n0. Returns
+    (verdict, coefs or None, how). The candidate comes from Berlekamp-Massey mod p on 2r+40 terms and is
+    then proved over the integers. If those terms already need more than r coefficients mod p, a Hankel
+    determinant of size r+1 is nonzero, so no recurrence of order r exists over the rationals either."""
+    r, n0 = claim["order"], claim["from"]
+    s = [a for _, a in chain.stream(n0 - r, n0 + r + 40)]
+    p = (1 << 127) - 1
+    c = _bm([x % p for x in s], p)
+    if len(c) > r:
+        return "refuted", None, "needs order %d or more from n=%d" % (len(c), n0)
+    c = [x if x <= p // 2 else x - p for x in c] or [0]
+    if any(abs(x) > 1 << 100 for x in c):
+        return "undecided", None, "coefficients are not integers"
+    v = decide(chain, {"values": [], "rec": [str(x) for x in c], "from": n0 - r + len(c)})
+    if v[0] == "proved":
+        return "proved", c, "recurrence of order %d found; %s" % (len(c), v[2])
+    return "undecided", None, "candidate of order %d fails at n=%d" % (len(c), v[1])
+
+
 def true_recurrence(chain, off):
     """Shortest recurrence that holds from some n on, with integer coefficients, proved by decide.
     Returns (coefs, first n where it holds) or None if the coefficients are not (small) integers."""

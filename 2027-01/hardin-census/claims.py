@@ -316,6 +316,9 @@ _COND = re.compile(r",?\s*(?:for|with|if|when)?\s*(?:all\s+)?n\s*(>=|>|=>)\s*(\d
 _MOD = re.compile(r"for n mod (\d+)\s*=\s*(\d+)\s*:", re.I)
 
 
+_ORDER = re.compile(r"recurrence of order (\d+)\b(?!\s*[,;]\s*(?:even|odd|also))|[\[(](?:same )?(?:linear )?order (\d+)(?: recurrence)?[\])]", re.I)
+
+
 def split_author(l):
     m = re.search(r"\s*-?\s*\[?_([A-Z][^_]+)_,\s*(\w+ \d+ \d+)", l)
     if m:
@@ -354,6 +357,17 @@ def extract(entry, linked=None):
             continue
         if re.search(r"(not|in)correct|is false|wrong|counterexample", l, re.I):
             skipped.append([l[:200], "already marked wrong"])
+            continue
+        o = _ORDER.search(body)
+        if o and not re.search(r"a\(n\)\s*=", body):
+            r = int(o[1] or o[2])
+            k = list(_COND.finditer(body))
+            c = dict(kind="order", order=r, values=[], rec=None, text=l[:400], by=author or ("R. H. Hardin" if "Hardin" in entry["auth"] else None), where=where)
+            c["from"] = off + r
+            if k:
+                c["stated_from"] = int(k[-1][2]) + (1 if k[-1][1] == ">" else 0)
+                c["from"] = max(c["from"], c["stated_from"])
+            claims.append(c)
             continue
         mod = _MOD.search(body)
         md = (int(mod[1]), int(mod[2])) if mod else None

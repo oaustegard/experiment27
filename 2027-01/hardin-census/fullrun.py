@@ -35,6 +35,15 @@ def codes(files):
     return c
 
 
+def all_codes(files):
+    """Every model of each family that matched something, latest first."""
+    c = collections.defaultdict(list)
+    for r in read(files):
+        if r.get("code") and r.get("some") and r["code"] not in c[r["fam"]]:
+            c[r["fam"]].insert(0, r["code"])
+    return c
+
+
 def bfile(d, i):
     p = pathlib.Path(d) / ("b%s.txt" % i[1:])
     if not p.exists():
@@ -52,7 +61,7 @@ def bfile(d, i):
 
 def jobs(a):
     rows = json.load(open(a.corpus))["rows"]
-    code, twin = codes(a.runs), codes(a.twin) if a.twin else {}
+    code, twin = all_codes(a.runs), codes(a.twin) if a.twin else {}
     have = best(a.results) if a.results else {}
     redo = set(a.redo.split(",")) if a.redo else set()
     ids = set(open(a.ids).read().split()) if a.ids else None
@@ -64,7 +73,7 @@ def jobs(a):
         if h is not None and h["status"] not in redo and ids is None:
             continue
         i = {k: r[k] for k in ("id", "name", "off", "data", "claims", "growth")}
-        i["code"] = code[r["fam"]]
+        i["codes"] = code[r["fam"]]
         if a.correct:
             i["correct"] = True
         if twin.get(r["fam"]):

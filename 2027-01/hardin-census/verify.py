@@ -16,6 +16,9 @@ ALLOWED = {m.__name__: m for m in (collections, functools, itertools, math, re, 
 ALLOWED["heapq"] = __import__("heapq"); ALLOWED["bisect"] = __import__("bisect"); ALLOWED["operator"] = __import__("operator")
 
 
+RANK = {"match": 3, "timeout": 2, "mismatch": 1, "error": 0}
+
+
 class Alarm(Exception):
     pass
 
@@ -79,6 +82,18 @@ def one(inst, max_states, seconds):
         out["claims"] = []
         for c in inst.get("claims", []):
             try:
+                if c.get("order"):
+                    v, co, how = K.decide_order(ch, c)
+                    r = {"verdict": v, "how": how}
+                    if co:
+                        r["rec"] = [str(x) for x in co]
+                        r["valid_from"] = K.first_valid(ch, {"rec": co, "from": c["from"] - c["order"] + len(co)}, inst["off"])
+                    elif v == "refuted":
+                        tr = K.true_recurrence(ch, off)
+                        r["holds_from"] = max(tr[1], off + c["order"]) if tr and len(tr[0]) <= c["order"] else None
+                        r["rec"] = tr and [str(x) for x in tr[0]]
+                    out["claims"].append(r)
+                    continue
                 v, n, how = K.decide(ch, c)
                 r = {"verdict": v, "how": how}
                 if v == "refuted":
@@ -92,7 +107,10 @@ def one(inst, max_states, seconds):
                     r["valid_from"] = K.first_valid(ch, c, inst["off"])
             except K.ModelError as e:
                 r = {"verdict": "error", "how": str(e)}
+            except K.Budget as e:
+                r = {"verdict": "undecided", "how": str(e)}
             out["claims"].append(r)
+        ch.deadline = time.time() + seconds / 2
         last = off + len(data) - 1
         out["next"] = [str(ch.a(last + k)) for k in range(1, 4)]
         if inst.get("extend"):           # held-out terms (b-file), {n: value}
@@ -146,5 +164,12 @@ if __name__ == "__main__":
     real = os.dup(1)
     os.dup2(2, 1)                       # a model that prints cannot corrupt the results
     for inst in job["instances"]:
-        r = one(inst, job.get("max_states", 400000), job.get("seconds", 60))
+        r = None
+        for k, code in enumerate(inst.get("codes") or [inst.get("code")]):       # several models: the first that matches
+            q = one(dict(inst, code=code), job.get("max_states", 400000), job.get("seconds", 60))
+            q["model"] = k
+            if r is None or RANK[q["status"]] > RANK[r["status"]]:
+                r = q
+            if r["status"] == "match":
+                break
         os.write(real, (json.dumps(r) + "\n").encode())

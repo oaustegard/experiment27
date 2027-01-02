@@ -66,9 +66,10 @@ def main(root, corp, runs, out):
                 continue
             st["formulas"] += 1
             K = int(q[2])
+            if K < 1:
+                continue
             if "order" in q[3]:
                 st["order"] += 1
-                continue
             cand = variants(title if q[1] == "k" else swap(title), K)
             name = next((x for x in cand if C.skeleton(x) in solved), None)
             if name is None:

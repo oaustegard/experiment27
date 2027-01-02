@@ -197,6 +197,19 @@ def test_true_recurrence():
     assert K.true_recurrence(fib, 0) == ([1, 1], 2)
 
 
+def test_order():
+    fib = K.Chain(K.automaton(0, lambda s, j: [0, 1] if s == 0 else [0], lambda s: 1))
+    assert K.decide_order(fib, {"order": 2, "from": 2})[:2] == ("proved", [1, 1])
+    assert K.decide_order(fib, {"order": 3, "from": 3})[:2] == ("proved", [1, 1])
+    assert K.decide_order(fib, {"order": 1, "from": 1})[0] == "refuted"
+    def step(s, j):
+        return ["x", "x", 1] if s == "s" else ["x", "x"] if s == "x" else [s + 1] if s < 8 else []
+    c = K.Chain(K.automaton("s", step, lambda s: 1 if s in ("x", "s") else {3: 7, 6: 5}.get(s, 0)))
+    assert K.decide_order(c, {"order": 1, "from": 8})[:2] == ("proved", [2])
+    assert K.decide_order(c, {"order": 1, "from": 7})[0] == "refuted"
+    assert K.decide_order(c, {"order": 2, "from": 8})[:2] == ("proved", [2, 0])
+
+
 def test_lattice():
     """barvinok counts against brute force, and decisions on true and corrupted recurrences"""
     cases = [
