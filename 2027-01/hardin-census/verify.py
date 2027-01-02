@@ -81,6 +81,23 @@ def build(code, inst, max_states, seconds):
     return K.Chain(m, max_states=max_states, seconds=seconds)
 
 
+def compare(ch, inst, off, max_states, seconds):
+    """Is the second model, code2, equal to the first for every n?
+
+    Two automata: both sequences satisfy recurrences of order <= N1 and N2, so their difference is zero
+    for all n once it is zero at N1+N2 consecutive n. Two lattice counts: see LatticeCount.same_as.
+    Mixed: from its threshold T on a quasi-polynomial satisfies a recurrence of order L*(D+1), so compare
+    T+N1+N2 terms."""
+    c2 = build(inst["code2"], inst, max_states, seconds)
+    ch.deadline = time.time() + seconds / 2
+    if isinstance(ch, Lt.LatticeCount) and isinstance(c2, Lt.LatticeCount):
+        bad = ch.same_as(c2, off)
+    else:
+        T = max(getattr(ch, "T", 0), getattr(c2, "T", 0), off)
+        bad = next((n for n in range(off, T + ch.N + c2.N + 1) if ch.a(n) != c2.a(n)), None)
+    return {"N2": c2.N, "equal": bad is None, "first_bad": bad}
+
+
 def one(inst, max_states, seconds):
     t0 = time.time()
     out = {"id": inst["id"]}
@@ -135,25 +152,25 @@ def one(inst, max_states, seconds):
         out["next"] = [str(ch.a(last + k)) for k in range(1, 4)]
         if inst.get("extend"):           # held-out terms (b-file), {n: value}
             ext = {int(k): int(v) for k, v in inst["extend"].items()}
-            bad = [n for n in sorted(ext) if n >= off and ch.a(n) != ext[n]]
-            out["extend"] = {"terms": len(ext), "first_bad": bad[0] if bad else None}
-        if inst.get("correct"):
-            tr = K.true_recurrence(ch, off)
-            out["true_recurrence"] = None if tr is None else {"rec": [str(x) for x in tr[0]], "from": tr[1]}
+            try:
+                bad = [n for n in sorted(ext) if n >= off and ch.a(n) != ext[n]]
+                out["extend"] = {"terms": len(ext), "first_bad": bad[0] if bad else None}
+            except K.Budget as e:
+                out["extend_skipped"] = str(e)
+        if inst.get("correct") or not out["claims"] or any(c["verdict"] == "refuted" for c in out["claims"]):
+            ch.deadline = time.time() + seconds / 2
+            try:
+                tr = K.true_recurrence(ch, off)
+                out["true_recurrence"] = None if tr is None else {"rec": [str(x) for x in tr[0]], "from": tr[1]}
+            except K.Budget as e:
+                out["true_recurrence_skipped"] = str(e)
         if inst.get("order") and isinstance(ch, K.Chain):
             out["order"] = K.minimal_recurrence(ch)
         if inst.get("code2"):
-            c2 = build(inst["code2"], inst, max_states, seconds)
-            # Two automata: both sequences satisfy recurrences of order <= N1 and N2, so their
-            # difference is zero for all n once it is zero at N1+N2 consecutive n.
-            # Two lattice counts: see LatticeCount.same_as. Mixed: from its threshold T on a
-            # quasi-polynomial satisfies a recurrence of order L*(D+1), so compare T+N1+N2 terms.
-            if isinstance(ch, Lt.LatticeCount) and isinstance(c2, Lt.LatticeCount):
-                bad = ch.same_as(c2, off)
-            else:
-                T = max(getattr(ch, "T", 0), getattr(c2, "T", 0), off)
-                bad = next((n for n in range(off, T + ch.N + c2.N + 1) if ch.a(n) != c2.a(n)), None)
-            out["twin"] = {"N2": c2.N, "equal": bad is None, "first_bad": bad}
+            try:
+                out["twin"] = compare(ch, inst, off, max_states, seconds)
+            except (K.Budget, K.ModelError) as e:
+                out["twin_skipped"] = str(e)[:200]
     except Alarm:
         out.update(status="timeout", why="stopped after %d s" % (seconds * 1.5))
     except K.Budget as e:
@@ -174,6 +191,19 @@ def one(inst, max_states, seconds):
     return out
 
 
+def best_model(inst, job):
+    """Several models of a family: the first that matches, else the most useful failure."""
+    r = None
+    for k, code in enumerate(inst.get("codes") or [inst.get("code")]):
+        q = one(dict(inst, code=code), job.get("max_states", 400000), job.get("seconds", 60))
+        q["model"] = k
+        if r is None or RANK[q["status"]] > RANK[r["status"]]:
+            r = q
+        if r["status"] == "match":
+            break
+    return r
+
+
 if __name__ == "__main__":
     job = json.load(sys.stdin if sys.argv[1] == "-" else open(sys.argv[1]))
     gb = int(job.get("gb", 5))
@@ -183,13 +213,28 @@ if __name__ == "__main__":
         pass
     real = os.dup(1)
     os.dup2(2, 1)                       # a model that prints cannot corrupt the results
-    for inst in job["instances"]:
-        r = None
-        for k, code in enumerate(inst.get("codes") or [inst.get("code")]):       # several models: the first that matches
-            q = one(dict(inst, code=code), job.get("max_states", 400000), job.get("seconds", 60))
-            q["model"] = k
-            if r is None or RANK[q["status"]] > RANK[r["status"]]:
-                r = q
-            if r["status"] == "match":
+    todo = list(job["instances"])
+    while todo:                         # a child works through the list; if it dies (out of memory), a new one goes on after that instance
+        r_end, w_end = os.pipe()
+        pid = os.fork()
+        if pid == 0:
+            os.close(r_end)
+            for inst in todo:
+                r = best_model(inst, job)
+                os.write(real, (json.dumps(r) + "\n").encode())
+                os.write(w_end, b".")
+                if r.get("why") == "out of memory":
+                    break               # the heap stays full: hand over to a new process
+            os._exit(0)
+        os.close(w_end)
+        done = 0
+        while True:
+            b = os.read(r_end, 4096)
+            if not b:
                 break
-        os.write(real, (json.dumps(r) + "\n").encode())
+            done += len(b)
+        os.close(r_end)
+        if os.waitpid(pid, 0)[1] != 0 and done < len(todo):
+            os.write(real, (json.dumps({"id": todo[done]["id"], "status": "timeout", "why": "verifier process died (out of memory)"}) + "\n").encode())
+            done += 1
+        todo = todo[done:]

@@ -3,7 +3,11 @@
 usage: report.py CORPUS.json TABLES.json PRIOR.json OUT_DIR RESULTS.jsonl,... [TABLE_RESULTS.jsonl,...]
 
 Statuses per sequence: proved (every parsed formula holds as stated), range (true only from a later n
-than stated), false (some formula fails for infinitely many n), undecided, no model."""
+than stated), false (some formula fails for infinitely many n), undecided, no model.
+
+`starts` compares the first n from which a proved recurrence holds with the "for n>k" that Hardin
+printed: the workers never saw the formulas, so each match is a prediction. `found` counts sequences
+without any formula in the OEIS for which a recurrence was found and proved."""
 import collections, csv, json, pathlib, sys
 import fullrun as F
 
@@ -38,7 +42,7 @@ def main(corp, tabs, prior, outdir, results, tres=""):
             continue
         T = table(rows, F.best(files))
         cs, cv, kinds = collections.Counter(), collections.Counter(), collections.defaultdict(collections.Counter)
-        ext = [0, 0, 0]; twin = [0, 0]
+        ext = [0, 0, 0]; twin = [0, 0]; starts = collections.Counter(); found = {}; fixes = {}
         with open(out / (label.replace(" ", "_") + ".csv"), "w", newline="") as f:
             w = csv.writer(f); w.writerow("id status formulas verdicts listed_terms_matched states merged_states title".split())
             for r, x, v, st in T:
@@ -46,7 +50,14 @@ def main(corp, tabs, prior, outdir, results, tres=""):
                 if v:
                     for c, q in zip(r["claims"], v):
                         kinds[c["kind"]][q] += 1
+                    for c, y in zip(r["claims"], x["claims"]):
+                        if c.get("stated_from") and "Hardin" in (c.get("by") or "") and y["verdict"] == "proved" and y.get("valid_from") is not None:
+                            d = y["valid_from"] - c["stated_from"]
+                            starts["same" if d == 0 else "earlier" if d < 0 else "later"] += 1
                 if x and x["status"] == "match":
+                    tr = x.get("true_recurrence")
+                    if tr:
+                        (fixes if r["claims"] else found)[r["id"]] = tr
                     e = x.get("extend")
                     if e:
                         ext[0] += 1; ext[1] += e["terms"]; ext[2] += e["first_bad"] is not None
@@ -56,7 +67,9 @@ def main(corp, tabs, prior, outdir, results, tres=""):
         ok = [(r, st) for r, x, v, st in T if x and x["status"] == "match"]
         S[label] = dict(total=len(T), with_formula=sum(bool(r["claims"]) for r in rows), formulas=sum(len(r["claims"]) for r in rows), status=dict(cs), formula_verdicts=dict(cv),
                         kinds={k: dict(v) for k, v in kinds.items()}, modelled=len(ok), families=len({r["fam"] for r, _ in ok}),
-                        held_out=dict(sequences=ext[0], terms=ext[1], failures=ext[2]), twin=dict(compared=twin[0], equal=twin[1]))
+                        held_out=dict(sequences=ext[0], terms=ext[1], failures=ext[2]), twin=dict(compared=twin[0], equal=twin[1]), starts=dict(starts),
+                        found=len(found), shifted_gf=sum(bool(c.get("gf_shift")) for r, x, v, st in T if v for c in r["claims"]))
+        (out / (label.replace(" ", "_") + "_new_recurrences.json")).write_text(json.dumps(dict(no_formula_before=found, where_a_formula_is_wrong=fixes), separators=(",", ":")))
         if label == "sequences":
             good = {r["id"] for r, st in ok if st in ("proved", "range", "false")}
             S[label]["prior"] = dict(known=len(done), in_corpus=len(done & {r["id"] for r in rows}), also_decided_here=len(done & good), new_here=len(good - done))

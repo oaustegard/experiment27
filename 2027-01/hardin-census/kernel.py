@@ -486,7 +486,7 @@ def true_recurrence(chain, off, max_order=600):
     coefficient is nonzero, so no shorter recurrence can take over at a later n."""
     p = (1 << 1279) - 1                        # prime; coefficients can pass 2^200 at order 90
     top = min(2 * max_order + 60, 2 * (chain.N + getattr(chain, "T", 0)) + 60) * 4 // 3 + 4
-    terms, L, tried = [], 48, None
+    terms, L = [], 48
     it = chain.stream(off, off + top)
     while True:
         L = min(L, top)
@@ -496,8 +496,7 @@ def true_recurrence(chain, off, max_order=600):
         c = _bm([x % p for x in w], p)
         while c and c[-1] == 0:
             c.pop()
-        if 2 * len(c) + 16 <= len(w) and c != tried:
-            tried = c
+        if 2 * len(c) + 16 <= len(w):
             q = [x if x <= p // 2 else x - p for x in c] or [0]
             d = len(q)
             if all(abs(x) <= 1 << 1000 for x in q):

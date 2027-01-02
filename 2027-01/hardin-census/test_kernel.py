@@ -228,6 +228,9 @@ def test_true_recurrence():
     assert K.true_recurrence(c, 0) == ([2], 8)
     fib = K.Chain(K.automaton(0, lambda s, j: [0, 1] if s == 0 else [0], lambda s: 1))
     assert K.true_recurrence(fib, 0) == ([1, 1], 2)
+    # a disturbance after the first window: the same candidate has to be tried again on a longer one
+    late = K.Chain(K.automaton("s", lambda s, j: ["x", "x", 1] if s == "s" else ["x", "x"] if s == "x" else [s + 1] if s < 60 else [], lambda s: 1 if s in ("x", "s") else int(s == 55)))
+    assert K.true_recurrence(late, 0) == ([2], 57)
 
 
 def test_order():
