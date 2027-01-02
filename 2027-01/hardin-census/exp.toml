@@ -1,0 +1,12 @@
+id = "hardin-census"
+title = "Hardin census: proving OEIS's empirical array counts with a Haiku swarm"
+question = "How many of the OEIS's roughly 12,700 'Empirical' formulas for array-counting sequences can a Haiku swarm settle, proved for every n or refuted, when workers only translate each definition into an automaton and a fixed kernel does the deciding?"
+kind = "study"
+status = "running"
+started = 2027-01-02
+origin = "Oskar, 2027-01-02: 'Take on an audacious massively parallel task of your own choosing; different from past efforts.'"
+tags = ["swarm", "haiku", "oeis", "transfer-matrix", "proof"]
+prior = ["2026:haiku-cc", "2026:commit0-swarm", "2026:swarm-decomp", "haiku-cc--building-one-large-system-cheap-agent-swarm"]
+
+# Set when done: answer (<= 240 chars), lessons = [...] or no_lessons = "why", cost_usd.
+# A page: [[pages]] with path (under web/), title, blurb, added; or path + unlisted = "why".
