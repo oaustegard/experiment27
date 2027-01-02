@@ -6,7 +6,9 @@ Statuses per sequence: proved (every parsed formula holds as stated), range (tru
 than stated), false (some formula fails for infinitely many n), undecided, no model.
 
 `starts` compares the first n from which a proved recurrence holds with the "for n>k" that Hardin
-printed: the workers never saw the formulas, so each match is a prediction. `found` counts sequences
+printed: the workers never saw the formulas, so each match is a prediction. `pinned` counts sequences where
+a proved formula of Hardin's plus the listed terms (all matched) determine every term, so the model counts
+what his formula generates, which he had fitted to more terms than are listed. `found` counts sequences
 without any formula in the OEIS for which a recurrence was found and proved."""
 import collections, csv, json, pathlib, sys
 import fullrun as F
@@ -42,7 +44,7 @@ def main(corp, tabs, prior, outdir, results, tres=""):
             continue
         T = table(rows, F.best(files))
         cs, cv, kinds = collections.Counter(), collections.Counter(), collections.defaultdict(collections.Counter)
-        ext = [0, 0, 0]; twin = [0, 0]; starts = collections.Counter(); found = {}; fixes = {}
+        ext = [0, 0, 0]; twin = [0, 0]; pinned = 0; starts = collections.Counter(); orders = collections.Counter(); found = {}; fixes = {}
         with open(out / (label.replace(" ", "_") + ".csv"), "w", newline="") as f:
             w = csv.writer(f); w.writerow("id status formulas verdicts listed_terms_matched states merged_states title".split())
             for r, x, v, st in T:
@@ -51,9 +53,15 @@ def main(corp, tabs, prior, outdir, results, tres=""):
                     for c, q in zip(r["claims"], v):
                         kinds[c["kind"]][q] += 1
                     for c, y in zip(r["claims"], x["claims"]):
-                        if c.get("stated_from") and "Hardin" in (c.get("by") or "") and y["verdict"] == "proved" and y.get("valid_from") is not None:
+                        if c["kind"] in ("recurrence", "order") and c.get("stated_from") and "Hardin" in (c.get("by") or "") and y["verdict"] == "proved" and y.get("valid_from") is not None:
                             d = y["valid_from"] - c["stated_from"]
                             starts["same" if d == 0 else "earlier" if d < 0 else "later"] += 1
+                        if c["kind"] == "order" and y["verdict"] == "proved" and y.get("rec"):
+                            d = len(y["rec"]) - c["order"]
+                            orders["same" if d == 0 else "smaller"] += 1
+                    last = r["off"] + len(r["data"]) - 1
+                    pinned += any(c["kind"] != "order" and c.get("rec") and not c.get("mod") and "Hardin" in (c.get("by") or "") and y["verdict"] == "proved"
+                                  and last >= (y.get("valid_from") or c["from"]) - 1 for c, y in zip(r["claims"], x["claims"]))
                 if x and x["status"] == "match":
                     tr = x.get("true_recurrence")
                     if tr:
@@ -67,8 +75,8 @@ def main(corp, tabs, prior, outdir, results, tres=""):
         ok = [(r, st) for r, x, v, st in T if x and x["status"] == "match"]
         S[label] = dict(total=len(T), with_formula=sum(bool(r["claims"]) for r in rows), formulas=sum(len(r["claims"]) for r in rows), status=dict(cs), formula_verdicts=dict(cv),
                         kinds={k: dict(v) for k, v in kinds.items()}, modelled=len(ok), families=len({r["fam"] for r, _ in ok}),
-                        held_out=dict(sequences=ext[0], terms=ext[1], failures=ext[2]), twin=dict(compared=twin[0], equal=twin[1]), starts=dict(starts),
-                        found=len(found), shifted_gf=sum(bool(c.get("gf_shift")) for r, x, v, st in T if v for c in r["claims"]))
+                        held_out=dict(sequences=ext[0], terms=ext[1], failures=ext[2]), twin=dict(compared=twin[0], equal=twin[1]), starts=dict(starts), orders=dict(orders),
+                        pinned=pinned, found=len(found), shifted_gf=sum(bool(c.get("gf_shift")) for r, x, v, st in T if v for c in r["claims"]))
         (out / (label.replace(" ", "_") + "_new_recurrences.json")).write_text(json.dumps(dict(no_formula_before=found, where_a_formula_is_wrong=fixes), separators=(",", ":")))
         if label == "sequences":
             good = {r["id"] for r, st in ok if st in ("proved", "range", "false")}

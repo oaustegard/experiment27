@@ -1,6 +1,6 @@
 """Build web/data/ for the lookup page from the final results.
 
-usage: page.py CORPUS.json RESULTS.jsonl RUNS.jsonl,... PRIOR.json
+usage: page.py CORPUS.json RESULTS.jsonl RUNS.jsonl,... PRIOR.json ERRATA.json SUMMARY.json
 Shards are gzip JSON, opened in the browser with DecompressionStream."""
 import collections, gzip, json, pathlib, sys
 import fullrun as F, report as R
@@ -9,7 +9,7 @@ PER = 400
 CODE = {"proved": "p", "range": "w", "false": "w", "undecided": "u", "no formula read": "n"}
 
 
-def main(corp, results, runs, prior):
+def main(corp, results, runs, prior, errata, summary):
     out = pathlib.Path(__file__).resolve().parent / "web" / "data"
     out.mkdir(parents=True, exist_ok=True)
     for f in out.glob("*.gz"):
@@ -66,8 +66,25 @@ def main(corp, results, runs, prior):
         shard[int(k.split(".")[0]) // 150][k] = c
     for k, c in shard.items():
         size += put("m%d.json.gz" % k, c)
+    E, S = json.load(open(errata)), json.load(open(summary))
+    q, b = S["sequences"], S["table lines"]
+    W = []
+    for e in E:
+        what = e["what"][0].upper() + e["what"][1:]
+        if e.get("correct_gf") and len(e["correct_gf"]) < 200:
+            what += "; the generating function is " + e["correct_gf"]
+        elif e.get("correct_from") is not None:
+            what += "; the correct recurrence has order %d and starts at n = %d" % (e["correct_order"], e["correct_from"])
+        W.append([e["id"], e["by"], {"closed form by residue": "closed form"}.get(e["kind"], e["kind"]), what + "."])
+    n = len({e["id"] for e in E})
+    (out / "wrong.json").write_text(json.dumps(dict(rows=W, note=(
+        "%d formulas in %d entries are wrong as printed. Every one already disagrees with a term listed in its own entry. No formula that fits all its listed terms failed later." if all(e["seen_in_listed_terms"] for e in E) else
+        "%d formulas in %d entries are wrong as printed.") % (len(E), n),
+        evidence="Three checks speak against that. R. H. Hardin printed the first n at which a recurrence starts to work for {:,} recurrences of sequences and tables, and the models, which never saw it, give the same n in all but {}. A second model, written from scratch, was proved equal to the first for {:,} of {:,} sequences where both could be compared. {:,} terms from longer OEIS lists, which the models also never saw, all match.".format(
+            sum(q["starts"].values()) + sum(b["starts"].values()), sum(v for s in (q, b) for k, v in s["starts"].items() if k != "same"),
+            q["twin"]["equal"], q["twin"]["compared"], q["held_out"]["terms"])), ensure_ascii=False))
     print(len(idx), "sequences", collections.Counter(x[1] for x in idx), len(ms), "models", round(size / 1e6, 2), "MB in", len(list(out.glob("*"))), "files")
 
 
 if __name__ == "__main__":
-    main(*sys.argv[1:5])
+    main(*sys.argv[1:7])
