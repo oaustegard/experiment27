@@ -15,6 +15,6 @@ wrong, and each disagrees with a listed term.
 
 - When a program disagrees with a well-fitted formula only outside the test data, suspect the program first.
 - List every number in the program that is larger than the numbers in the task, and ask why it is there
-  (`caps.py` in the experiment does this).
+  (`2027-01/hardin-census/caps.py` does this).
 - Have another worker write a second program, and compare the two beyond the test data.
 - Tell the workers not to use fixed limits.

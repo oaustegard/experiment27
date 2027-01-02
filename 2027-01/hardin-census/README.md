@@ -32,7 +32,7 @@ def model(name, nums):          # nums: the numbers in the title without their s
     return automaton((), step, lambda s: True)
 ```
 
-`automaton(start, step, accept)` belongs to the checking program. `step` lists the states that can follow a state when one more element is added, and n is the number of steps. This counting model gives all 39 terms in the entry, and the checking program proves with it that Hardin's formula is true for every n > 8.
+`automaton(start, step, accept)` belongs to the checking program. `step` lists the states that can follow a state when one more element is added, `accept` says whether an array may end in a state, and n is the number of steps. This counting model gives all 39 terms in the entry, and the checking program proves with it that Hardin's formula is true for every n > 8.
 
 You can look up any sequence, its result and its counting model at [experiment27.austegard.com/hardin-census](https://experiment27.austegard.com/hardin-census/).
 
@@ -104,7 +104,7 @@ The swarm made 5,253 Haiku calls. They ran on a Claude subscription, and would h
 
 **Trust in the checking program.** A separate agent reviewed `kernel.py` and the code around it, and compared the decisions with direct calculation in about 100,000 random cases. It found no wrong decision. It did find three faults in the code around the calculation, such as reporting a formula as false when its coefficients were too large to compute. They were corrected before the results here were computed, and `test_kernel.py` tests for them.
 
-**Running it.** `rounds.py` sends one call for each family that has no working counting model, and then checks all the answers in one job on [Modal](https://modal.com/), a cloud computing service. `fullrun.py` runs each counting model on every sequence of its family. The order of the scripts is `corpus.py`, `rounds.py`, `tables.py`, `fullrun.py`, `report.py`, `errata.py`, `checks.py` and `page.py`. Each describes its arguments at the top. You need a copy of the oeisdata repository, Claude Code for the worker calls, and a Modal account. The workers' code runs without network access.
+**Running it.** `rounds.py` sends one call for each family that has no working counting model, and then checks all the answers in one job on [Modal](https://modal.com/), a cloud computing service. `fullrun.py` runs each counting model on every sequence of its family. The order of the scripts is `corpus.py`, `rounds.py`, `tables.py`, `fullrun.py`, `report.py`, `errata.py`, `checks.py` and `page.py`. Each describes its arguments at the top. You need a copy of the oeisdata repository, Claude Code for the worker calls, and a Modal account; the Modal job installs barvinok. The workers' code runs without network access.
 
 **Earlier work.** Others have used the same method on these sequences. I found earlier proofs for 2,152 of them, some in more than one place, and may have missed some. The census decided 1,769 of these too. <!-- @evidence[[results/summary.json#sequences.prior.in_corpus]] --> <!-- @evidence[[results/summary.json#sequences.prior.also_decided_here]] -->
 
