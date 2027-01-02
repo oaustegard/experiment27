@@ -3,9 +3,9 @@
   {
    "id": "hardin-census",
    "title": "Hardin census: proving OEIS's empirical array counts with a Haiku swarm",
-   "question": "How many of the OEIS's roughly 12,700 'Empirical' formulas for array-counting sequences can a Haiku swarm settle, proved for every n or refuted, when workers only translate each definition into an automaton and a fixed kernel does the deciding?",
+   "question": "How many of the 'Empirical' formulas in R. H. Hardin's OEIS entries can be proved or refuted for every n, when a Haiku swarm only turns each title into a counting program and one fixed checking program decides?",
    "kind": "study",
-   "status": "running",
+   "status": "done",
    "started": "2027-01-02",
    "origin": "Oskar, 2027-01-02: 'Take on an audacious massively parallel task of your own choosing; different from past efforts.'",
    "tags": [
@@ -21,9 +21,22 @@
     "2026:swarm-decomp",
     "haiku-cc--building-one-large-system-cheap-agent-swarm"
    ],
+   "answer": "18,436 of 19,893 formulas could be decided: 18,401 are true for every n and 35 are wrong as printed. Each wrong one already disagrees with a term listed in its own entry. 5,253 Haiku calls wrote the counting programs.",
+   "lessons": [
+    "hardin-census--refutations-beyond-the-test-data-blame-the-model",
+    "hardin-census--a-size-cap-in-a-checker-must-say-unknown",
+    "hardin-census--cut-off-stragglers-in-synchronous-swarm-rounds"
+   ],
+   "cost_usd": 4.01,
    "dir": "2027-01/hardin-census",
    "last_commit": "2027-01-02",
-   "pages": []
+   "pages": [
+    {
+     "title": "Hardin census",
+     "url": "https://experiment27.austegard.com/hardin-census/index.html",
+     "added": "2027-01-02"
+    }
+   ]
   }
  ]
 }
