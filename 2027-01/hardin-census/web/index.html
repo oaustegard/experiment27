@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hardin census: empirical OEIS formulas, settled for every n</title>
+<meta name="description" content="R. H. Hardin gave the OEIS about 14,000 array-counting sequences with formulas marked Empirical. Look up which of them are now proved for every n.">
+<style>
+:root{color-scheme:light;--bg:#fff;--ink:#191919;--dim:#5f5f5f;--line:#dcdcdc;--soft:#f5f5f3;--proved:#257de0;--wrong:#f47230;--none:#d3d3d0;--link:#1b64be}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#191919;--ink:#efefef;--dim:#a5a5a5;--line:#3a3a3a;--soft:#232323;--proved:#338ced;--wrong:#e76624;--none:#454545;--link:#84b9f3}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+main,footer{max-width:60rem;margin:0 auto;padding:1.25rem 1rem}
+h1{font-size:1.9rem;line-height:1.15;margin:.5rem 0 .75rem;letter-spacing:-.01em}
+h2{font-size:1.2rem;margin:2rem 0 .5rem}
+h3{font-size:1rem;margin:1.25rem 0 .35rem}
+p{max-width:42rem;margin:.5rem 0}
+a{color:var(--link)}
+.dim{color:var(--dim)}
+.key{display:flex;flex-wrap:wrap;gap:.4rem 1.5rem;list-style:none;padding:0;margin:1rem 0 .5rem}
+.key b{font-variant-numeric:tabular-nums}
+.sw{display:inline-block;width:.8rem;height:.8rem;border-radius:2px;margin-right:.45rem;vertical-align:-1px}
+.sw.p{background:var(--proved)}.sw.w{background:var(--wrong)}.sw.o{background:var(--none)}
+#mapbox{position:relative}
+canvas{display:block;width:100%;touch-action:manipulation;cursor:crosshair}
+#tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:.8rem;line-height:1.3;padding:.35rem .5rem;border-radius:4px;max-width:17rem;z-index:2}
+search{display:block;margin:1.5rem 0 .5rem}
+label{display:block;font-weight:600;margin-bottom:.3rem}
+input[type=search]{width:100%;max-width:42rem;font:inherit;padding:.6rem .7rem;border:1px solid var(--dim);border-radius:6px;background:var(--bg);color:var(--ink)}
+.hits{list-style:none;padding:0;margin:.5rem 0}
+.hits li{border-top:1px solid var(--line)}
+.hits button{display:block;width:100%;text-align:left;font:inherit;background:none;border:0;color:inherit;padding:.55rem .25rem;cursor:pointer}
+.hits button:hover{background:var(--soft)}
+.hits b,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+#card{border:1px solid var(--line);border-radius:8px;padding:.25rem 1rem 1rem;margin:1rem 0;scroll-margin-top:1rem}
+.claim{border-left:4px solid var(--none);padding:.1rem 0 .1rem .8rem;margin:.8rem 0}
+.claim.p{border-color:var(--proved)}.claim.w{border-color:var(--wrong)}
+.claim .f{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.82rem;overflow-wrap:anywhere;margin:0}
+.claim .v{margin:.2rem 0 0}
+pre{background:var(--soft);padding:.8rem;border-radius:6px;overflow-x:auto;font-size:.8rem;line-height:1.45}
+summary{cursor:pointer;padding:.3rem 0}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;font-size:.9rem}
+th,td:first-child{overflow-wrap:normal}
+th,td{text-align:left;vertical-align:top;padding:.45rem .8rem .45rem 0;border-top:1px solid var(--line)}
+td button{font:inherit;font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--link);background:none;border:0;padding:0;text-decoration:underline;cursor:pointer}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+#card:focus{outline:none}
+</style>
+</head>
+<body>
+<main>
+<h1>Hardin census</h1>
+<p>The <a href="https://oeis.org/">On-Line Encyclopedia of Integer Sequences</a> (OEIS) has about 14,000 sequences by R.&nbsp;H. Hardin. Most of them count small arrays that obey a rule. They usually come with formulas marked &ldquo;Empirical&rdquo;: the formula fits the computed terms, and it has no proof. In this project Claude Haiku, a small AI, turned each title into a small counting program, called a counting model. One checking program then used the counting model to decide whether each formula is true for every n. Some formulas could not be decided.</p>
+<ul class="key" id="key"></ul>
+<div id="mapbox"><canvas id="map" role="img" aria-label="One square for each of the 13,985 sequences, in order of A-number, colored by verdict. The search box below gives the same information as text."></canvas><div id="tip" hidden></div></div>
+<p class="dim" id="mapnote">Each small square is one sequence, in order of A-number. Click or tap a square to open the sequence.</p>
+<search>
+<label for="q">Find a sequence by A-number or by words in its title</label>
+<input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="A207552, or: upper median">
+</search>
+<div id="status" class="dim" role="status">Loading the index&hellip;</div>
+<ul class="hits" id="hits"></ul>
+<section id="card" hidden tabindex="-1" aria-label="Sequence details"></section>
+
+<h2>Wrong formulas</h2>
+<p id="wrongnote"></p>
+<div class="tbl"><table><thead><tr><th scope="col">Sequence</th><th scope="col">Formula</th><th scope="col">What is wrong</th></tr></thead><tbody id="wrong"></tbody></table></div>
+
+<h2>How a formula is proved</h2>
+<p>Most counting models are finite automata. An automaton has a fixed number of states, reads an array cell by cell, and accepts it if it obeys the rule. The number of accepted arrays is the term of the sequence. A counting model is used only if it gives every term listed in the OEIS entry.</p>
+<p>If the automaton has N states and the two sides of a claimed recurrence are equal for N values of n in a row, then they are equal for every later n. So a finite calculation, in exact integers, proves the recurrence for every n. Other kinds of formula are checked in a similar way. In some titles n limits the values in the array and its size is fixed. Those counting models are sets of conditions on integers, and the barvinok library counts their solutions exactly.</p>
+<p>The proof is about the counting model, so it is worth nothing if the model misreads the title. <span id="evid"></span></p>
+<p>The <a href="https://github.com/oaustegard/experiment27/tree/main/2027-01/hardin-census">writeup on GitHub</a> has the method, the code and the full results. About 2,150 of these sequences already had a published proof. Nearly all of those proofs are in the journal of <a href="https://isitsolved.com/journal">isitsolved.com</a> or are cited in the OEIS entry, and a note under each such sequence tells you which.</p>
+</main>
+<footer class="dim"><p>Sequence titles, terms and formulas are from the OEIS, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.</p></footer>
+<script src="https://experiments.austegard.com/gpu-bridge/web/relay.js"></script>
+<script type="module">
+const BUILD = '2027-01-02-a';
+globalThis.Relay?.start({ page: 'hardin-census', build: BUILD });
+const log = (m, a) => globalThis.Relay?.log(m, a);
+fetch('build.json', { cache: 'no-store' }).then(r => r.json()).then(b => {        // a cached old page reloads itself once
+  if (b.build !== BUILD && sessionStorage.build !== b.build) { sessionStorage.build = b.build; location.reload(); }
+}).catch(() => {});
+const $ = id => document.getElementById(id), PER = 400;
+const cache = new Map();
+async function load(name) {
+  if (!cache.has(name)) cache.set(name, (async () => {
+    const r = await fetch('data/' + name);
+    if (!r.ok) throw new Error(name + ': HTTP ' + r.status);
+    return JSON.parse(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).text());
+  })().catch(e => { cache.delete(name); throw e; }));
+  return cache.get(name);
+}
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const A = n => 'A' + String(n).padStart(6, '0');
+const group = s => s === 'p' ? 'p' : s === 'w' ? 'w' : 'o';
+const fmt = n => n.toLocaleString('en-US');
+let idx = [], at = new Map(), cols = 0, pitch = 0;
+
+function draw() {
+  const c = $('map'), w = c.clientWidth, dpr = Math.min(devicePixelRatio || 1, 3);
+  pitch = w < 600 ? 4 : 6; cols = Math.floor(w / pitch);
+  const h = Math.ceil(idx.length / cols) * pitch;
+  c.style.height = h + 'px'; c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  const g = c.getContext('2d'), css = getComputedStyle(document.documentElement), col = k => css.getPropertyValue(k).trim();
+  const paint = { p: col('--proved'), w: col('--wrong'), o: col('--none') };
+  g.scale(dpr, dpr);
+  idx.forEach((r, i) => { g.fillStyle = paint[group(r[1])]; g.fillRect(i % cols * pitch, Math.floor(i / cols) * pitch, pitch - 1, pitch - 1); });
+  idx.forEach((r, i) => { if (r[1] === 'w') { g.fillStyle = paint.w; g.beginPath(); g.arc(i % cols * pitch + (pitch - 1) / 2, Math.floor(i / cols) * pitch + (pitch - 1) / 2, pitch * .95, 0, 7); g.fill(); } });
+}
+const cell = e => { const b = $('map').getBoundingClientRect(), x = Math.floor((e.clientX - b.left) / pitch), y = Math.floor((e.clientY - b.top) / pitch), i = y * cols + x;
+  if (x < 0 || x >= cols || !idx[i]) return null;
+  for (const d of [0, 1, -1, cols, -cols, cols + 1, cols - 1, 1 - cols, -1 - cols]) if (idx[i + d]?.[1] === 'w') return i + d;   // the large marks are easier to hit
+  return i; };
+
+const verdict = c => {
+  if (c.v === 'proved') return ['p', c.r ? `Proved. The recurrence, of order ${c.r.length}, is true for every n ≥ ${c.g}.` : `Proved for every n ≥ ${c.f}.`];
+  if (c.v === 'range') return ['w', `Wrong as printed at n = ${c.n ?? '…'}; true for every n ≥ ${c.h}.`];
+  if (c.v === 'false') return ['w', `False: it fails at n = ${c.n}` + (c.tv ? `, where a(${c.n}) = ${c.tv.length > 40 ? c.tv.slice(0, 40) + '…' : c.tv}` : '') + ', and at infinitely many later n.'];
+  if (c.v === 'listed') return ['w', `Wrong as printed: it contradicts the listed term for n = ${c.n}.`];
+  return ['o', c.v === 'undecided' ? 'The program could not decide this formula.' : 'Not settled.'];
+};
+const recText = r => 'a(n) = ' + r.map((c, i) => [BigInt(c), i + 1]).filter(t => t[0]).map(([c, i], k) => (c < 0n ? (k ? ' − ' : '−') : (k ? ' + ' : '')) + (c === 1n || c === -1n ? '' : (c < 0n ? -c : c) + '·') + `a(n−${i})`).join('');
+
+async function open(i, focus = true) {
+  const r = idx[i], id = A(r[0]), card = $('card');
+  history.replaceState(null, '', location.search + '#' + id);
+  log('open', { id });
+  const d = (await load(`d${Math.floor(i / PER)}.json.gz`))[i % PER];
+  const b = [el('h3', {}, el('a', { href: 'https://oeis.org/' + id, textContent: id }), ' ' + r[2])];
+  b.push(el('p', { className: 'dim' }, `From n = ${d.o}: ${d.t.join(', ')}, …`));
+  for (const c of d.c) {
+    const [k, text] = verdict(c);
+    const box = el('div', { className: 'claim ' + k }, el('p', { className: 'f', textContent: c.x }), el('p', { className: 'v', textContent: text }));
+    if (c.r && c.r.length <= 60) box.append(el('p', { className: 'f', textContent: recText(c.r) }));
+    b.push(box);
+  }
+  if (d.tr) b.push(el('div', { className: 'claim p' }, el('p', { className: 'v', textContent: `The shortest correct recurrence, proved for every n ≥ ${d.tr.from}:` }), el('p', { className: 'f', textContent: recText(d.tr.rec) })));
+  if (!d.c.length) b.push(el('p', {}, 'The entry has no formula that the program could read.'));
+  if (d.why) b.push(el('p', {}, 'This sequence has no proof here, because ' + d.why + '.'));
+  if (d.k) {
+    let t = `The counting model gives all ${d.m} listed terms` + (d.e ? `, and all ${d.e} terms of the OEIS\u2019s longer list (the b-file)` : '') + '. ';
+    t += d.s ? `It is an automaton with ${fmt(d.s)} states, or ${fmt(d.N)} after equivalent states are merged.` : 'It is a set of conditions on integers, and the barvinok library counts the solutions.';
+    if (d.tw) t += ' A second counting model, written by another worker, was proved to give the same count for every n.';
+    b.push(el('p', {}, t + ` Next term: ${d.nx[0].length > 60 ? d.nx[0].slice(0, 60) + '…' : d.nx[0]}.`));
+    const det = el('details', {}, el('summary', { textContent: 'The counting model' }));
+    det.addEventListener('toggle', async () => {
+      if (det.open && !det.querySelector('pre')) {
+        const m = await load(`m${Math.floor(parseInt(d.k) / 150)}.json.gz`);
+        det.append(el('pre', { tabIndex: 0 }, el('code', { textContent: m[d.k] })));
+      }
+    });
+    b.push(det);
+  }
+  if (d.p === 'oeis') b.push(el('p', { className: 'dim', textContent: 'The OEIS entry cites an earlier proof or confirmation.' }));
+  else if (d.p) b.push(el('p', { className: 'dim' }, 'Proved earlier on ', el('a', { href: 'https://isitsolved.com/journal', textContent: 'isitsolved.com' }), ` (iis:${d.p}).`));
+  card.replaceChildren(...b); card.hidden = false;
+  if (focus) { card.focus({ preventScroll: true }); card.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); }
+}
+
+function find() {
+  const q = $('q').value.trim().toLowerCase(), hits = $('hits');
+  hits.replaceChildren();
+  if (!q) { $('status').textContent = ''; return; }
+  const m = q.match(/^a?0*(\d{4,6})$/);
+  let L = m && at.has(+m[1]) ? [at.get(+m[1])] : [];
+  if (!L.length) { const w = q.split(/\s+/); L = idx.flatMap((r, i) => w.every(x => r[3].includes(x)) ? [i] : []); }
+  $('status').textContent = L.length === 1 ? '1 sequence' : `${fmt(L.length)} sequences` + (L.length > 40 ? ', the first 40 shown' : '');
+  const name = { p: 'proved', w: 'wrong as printed', o: 'not settled' };
+  hits.append(...L.slice(0, 40).map(i => { const r = idx[i], b = el('button', { type: 'button' }, el('span', { className: 'sw ' + group(r[1]) }), el('b', { textContent: A(r[0]) }), ` ${r[2]} `, el('span', { className: 'dim', textContent: '· ' + name[group(r[1])] })); b.onclick = () => open(i).catch(oops); return el('li', {}, b); }));
+  if (L.length === 1) open(L[0], false).catch(oops);
+}
+const oops = e => { globalThis.Relay?.error(String(e)); $('status').textContent = 'Could not load: ' + e.message; };
+
+try {
+  idx = await load('index.json.gz');
+  idx.forEach((r, i) => { r[3] = (r[2] + ' ').toLowerCase().replace(/\s+/g, ' '); at.set(r[0], i); });
+  const n = { p: 0, w: 0, o: 0 }; idx.forEach(r => n[group(r[1])]++);
+  $('key').append(...[['p', 'every formula proved'], ['w', 'a formula is wrong as printed'], ['o', 'not settled, or no formula that the program could read']].map(([k, t]) => el('li', {}, el('span', { className: 'sw ' + k }), el('b', { textContent: fmt(n[k]) }), ' ' + t)));
+  $('status').textContent = '';
+  draw();
+  let w0 = $('map').clientWidth; new ResizeObserver(() => { const w = $('map').clientWidth; if (w !== w0) { w0 = w; draw(); } }).observe($('mapbox'));
+  matchMedia('(prefers-color-scheme:dark)').addEventListener('change', draw);
+  const tip = $('tip'), map = $('map');
+  map.addEventListener('pointermove', e => { const i = e.pointerType === 'mouse' ? cell(e) : null; tip.hidden = i === null; if (i === null) return;
+    const t = idx[i][2]; tip.textContent = A(idx[i][0]) + ' ' + (t.length > 110 ? t.slice(0, 110) + '…' : t);
+    const b = map.getBoundingClientRect(), x = e.clientX - b.left; tip.style.top = e.clientY - b.top + 14 + 'px'; tip.style.left = Math.max(0, Math.min(x + 10, b.width - tip.offsetWidth)) + 'px'; });
+  map.addEventListener('pointerleave', () => { tip.hidden = true; });
+  map.addEventListener('click', e => { const i = cell(e); if (i !== null) { $('q').value = A(idx[i][0]); find(); open(i).catch(oops); } });
+  let timer; $('q').addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(find, 120); });
+  const go = () => { const m = location.hash.match(/^#A(\d{6})$/); if (m && at.has(+m[1])) { $('q').value = A(+m[1]); find(); open(at.get(+m[1])).catch(oops); } };
+  addEventListener('hashchange', go); go();
+  const W = await (await fetch('data/wrong.json')).json();
+  $('wrongnote').textContent = W.note; $('evid').textContent = W.evidence;
+  $('wrong').append(...W.rows.map(r => { const b = el('button', { type: 'button', textContent: r[0] }); b.onclick = () => { $('q').value = r[0]; find(); open(at.get(+r[0].slice(1))).catch(oops); }; return el('tr', {}, el('td', {}, b), el("td", { textContent: r[2] + ", " + r[1] }), el("td", { textContent: r[3] })); }));
+} catch (e) { oops(e); }
+</script>
+</body>
+</html>

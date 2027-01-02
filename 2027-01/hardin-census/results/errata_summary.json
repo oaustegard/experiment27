@@ -1,0 +1,18 @@
+{
+ "formulas": 35,
+ "entries": 34,
+ "hardin": 8,
+ "others": 27,
+ "by": {
+  "Colin Barker": 24,
+  "R. J. Mathar": 3,
+  "Hardin": 8
+ },
+ "false": 7,
+ "without_model": 3,
+ "lacks_factor": 4,
+ "cut_short": 2,
+ "others_late_start": 16,
+ "others_bad_gf": 7,
+ "seen": 35
+}

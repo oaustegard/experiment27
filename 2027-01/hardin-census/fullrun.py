@@ -3,9 +3,10 @@
 usage: fullrun.py jobs CORPUS OUT.json --runs A.jsonl,B.jsonl [--results R1.jsonl,...] [--seconds 20]
                 [--batch 20] [--sample N] [--twin T.jsonl] [--bfiles DIR] [--max-states 600000] [--gb 4] [--redo STATUS,..]
        fullrun.py local OUT.json RESULTS.jsonl [--workers 3]       run the batches here, in the jail
+       fullrun.py stamp JOBS.json RESULTS.jsonl                note in each result the hash of the model that gave it
        fullrun.py tally CORPUS R1.jsonl,R2.jsonl,...
 """
-import argparse, collections, json, pathlib, random, sys
+import argparse, collections, hashlib, json, pathlib, random, sys
 from concurrent.futures import ThreadPoolExecutor
 
 RANK = {"match": 3, "mismatch": 2, "error": 1, "timeout": 0}
@@ -42,6 +43,20 @@ def all_codes(files):
         if r.get("code") and r.get("some") and r["code"] not in c[r["fam"]]:
             c[r["fam"]].insert(0, r["code"])
     return c
+
+
+def sha(code):
+    return hashlib.sha1(code.encode()).hexdigest()[:10]
+
+
+def stamp(a):
+    """`model` is an index into the codes of one run; the hash still names the model after runs are merged."""
+    c = {i["id"]: i["codes"] for b in json.load(open(a.jobs))["batches"] for i in b}
+    rs = list(read(a.res))
+    for r in rs:
+        if r["status"] == "match":
+            r["sha"] = sha(c[r["id"]][r.get("model") or 0])
+    pathlib.Path(a.res).write_text("".join(json.dumps(r) + "\n" for r in rs))
 
 
 def bfile(d, i):
@@ -136,6 +151,7 @@ if __name__ == "__main__":
     for k, d in (("seconds", 20), ("batch", 20), ("sample", 0), ("max-states", 600000), ("gb", 4)):
         j.add_argument("--" + k, type=int, default=d)
     l = sp.add_parser("local"); l.add_argument("out"); l.add_argument("res"); l.add_argument("--workers", type=int, default=3)
+    s = sp.add_parser("stamp"); s.add_argument("jobs"); s.add_argument("res")
     t = sp.add_parser("tally"); t.add_argument("corpus"); t.add_argument("results")
     a = ap.parse_args()
-    dict(jobs=jobs, local=local, tally=tally)[a.cmd](a)
+    dict(jobs=jobs, local=local, stamp=stamp, tally=tally)[a.cmd](a)

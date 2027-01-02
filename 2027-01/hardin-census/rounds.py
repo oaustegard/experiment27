@@ -49,7 +49,7 @@ def modal(instances, work, seconds, states, gb, containers, limit=1500, per=1):
 
 def main(a):
     rd = pathlib.Path(a.run); rd.mkdir(parents=True, exist_ok=True)
-    fam = W.families(a.corpus)
+    fam = W.families(a.corpus, need_claims=not a.only)
     done = {r["fid"] for r in F.read(a.done) if r["some"]}       # unsolved families get a second chance here
     recf = rd / (a.tag + ".jsonl")
     if recf.exists():

@@ -2,6 +2,7 @@
 
 usage: errata.py CORPUS.json RESULTS.jsonl,... OUT.json"""
 import json, sys
+from fractions import Fraction
 import fullrun as F
 
 
@@ -25,6 +26,18 @@ def gf(rec, n0, off, data):
         return None
     num = [sum(den[j] * a.get(n - j, 0) for j in range(min(n, len(rec)) + 1)) for n in range(top + 1)]
     return "(%s) / (%s)" % (poly(num), poly(den))
+
+
+def factor(c, off, data):
+    """The constant k with listed term = k * formula for every listed n, or None."""
+    a = {int(n): Fraction(v) for n, v in c["values"]}
+    rec = [Fraction(v) for v in c["rec"]]
+    for n in range(c["from"], off + len(data)):
+        if all(n - j in a for j in range(1, len(rec) + 1)):
+            a[n] = sum(v * a[n - j] for j, v in enumerate(rec, 1))
+    z = [(a.get(off + i, 0), int(v)) for i, v in enumerate(data)]
+    k = {v / u for u, v in z if u}
+    return k.pop() if len(k) == 1 and all(u or not v for u, v in z) else None
 
 
 def rec_text(rec):
@@ -56,10 +69,18 @@ def main(corp, results, out):
                 elif tr:
                     e["what"] = "fails for infinitely many n"
                     e["correct_recurrence"] = rec_text(tr["rec"]); e["correct_from"] = tr["from"]; e["correct_order"] = len(tr["rec"])
+                    if c["kind"] == "recurrence" and len(tr["rec"]) > len(c["rec"]) and list(map(int, tr["rec"][:len(c["rec"])])) == list(map(int, c["rec"])):
+                        k = sum(int(v) != 0 for v in tr["rec"][len(c["rec"]):])
+                        e["what"] += ", because the printed line lacks the last " + ("term" if k == 1 else "%d terms" % k)
+                        e["cut_short"] = k
                     if c["kind"] == "generating function":
                         e["correct_gf"] = gf(tr["rec"], tr["from"], r["off"], r["data"])
             else:
                 e["what"] = "contradicts the listed term for n = %d" % e["fails_at"]
+            k = factor(c, r["off"], r["data"]) if c["kind"] == "generating function" else None
+            if k not in (None, 1):
+                e["what"] = "too small by a factor of %s" % k
+                e["lacks_factor"] = str(k)
             rows.append(e)
     json.dump(rows, open(out, "w"), indent=1)
     for e in rows:

@@ -1,0 +1,49 @@
+{
+ "starts": {
+  "same": 7573,
+  "total": 7575
+ },
+ "orders": {
+  "same": 4951,
+  "total": 4951
+ },
+ "held_out": {
+  "same": 37214,
+  "total": 37214
+ },
+ "linked": {
+  "same": 372,
+  "total": 372
+ },
+ "families": 2007,
+ "modal_usd": 4.01,
+ "open": {
+  "sequences": 565,
+  "families": 205,
+  "too_large": 421
+ },
+ "pinned": 7558,
+ "decided_by_author": {
+  "others": 5484,
+  "hardin": 12952
+ },
+ "decided": 18436,
+ "undecided": 1457,
+ "sequences_decided": 12479,
+ "sequences_unproved": {
+  "no_working_model_or_too_large": 983,
+  "no_formula_read": 515,
+  "undecided": 5
+ },
+ "proved_with_blind_check": {
+  "sequences": 12448,
+  "oeis_fact": 5241,
+  "second_model": 10825,
+  "any": 11710
+ },
+ "table_lines_decided": 8372,
+ "families_solved": {
+  "first_attempt": 1477,
+  "total": 1805
+ }
+}

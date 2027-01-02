@@ -1,0 +1,116 @@
+{
+ "first": {
+  "calls": 930,
+  "usd": 3.84,
+  "output_tokens": 6626418,
+  "median_seconds": 16.3,
+  "families": 695,
+  "solved": 628,
+  "solved_on": {
+   "attempt 1": 577,
+   "attempt 2": 43,
+   "attempt 3": 6,
+   "attempt 4": 2
+  },
+  "sequences_in_solved": 9631
+ },
+ "second": {
+  "calls": 24,
+  "usd": 0.04,
+  "output_tokens": 45295,
+  "median_seconds": 7.0,
+  "families": 15,
+  "solved": 8,
+  "solved_on": {
+   "attempt 1": 8
+  },
+  "sequences_in_solved": 160
+ },
+ "repairs": {
+  "calls": 22,
+  "usd": 0.16,
+  "output_tokens": 279181,
+  "median_seconds": 44.7,
+  "families": 18,
+  "solved": 18,
+  "solved_on": {
+   "attempt 1": 17,
+   "attempt 2": 1
+  },
+  "sequences_in_solved": 734
+ },
+ "rounds": {
+  "calls": 1936,
+  "usd": 9.06,
+  "output_tokens": 16381027,
+  "median_seconds": 19.9,
+  "families": 1287,
+  "solved": 1154,
+  "solved_on": {
+   "attempt 1": 879,
+   "attempt 2": 212,
+   "attempt 3": 49,
+   "attempt 4": 14
+  },
+  "sequences_in_solved": 3546
+ },
+ "slimmer models": {
+  "calls": 157,
+  "usd": 2.36,
+  "output_tokens": 4501290,
+  "median_seconds": 131.8,
+  "families": 57,
+  "solved": 57,
+  "solved_on": {
+   "attempt 1": 41,
+   "attempt 2": 16
+  },
+  "sequences_in_solved": 1282
+ },
+ "no formula": {
+  "calls": 143,
+  "usd": 0.3,
+  "output_tokens": 492888,
+  "median_seconds": 18.3,
+  "families": 78,
+  "solved": 15,
+  "solved_on": {
+   "attempt 1": 13,
+   "attempt 2": 2
+  },
+  "sequences_in_solved": 99
+ },
+ "second models": {
+  "calls": 716,
+  "usd": 2.69,
+  "output_tokens": 4538468,
+  "median_seconds": 17.0,
+  "families": 636,
+  "solved": 631,
+  "solved_on": {
+   "attempt 1": 590,
+   "attempt 2": 36,
+   "attempt 3": 3,
+   "attempt 4": 2
+  },
+  "sequences_in_solved": 9755
+ },
+ "second models of rounds": {
+  "calls": 1325,
+  "usd": 4.95,
+  "output_tokens": 8703883,
+  "median_seconds": 19.6,
+  "families": 1086,
+  "solved": 1030,
+  "solved_on": {
+   "attempt 1": 874,
+   "attempt 2": 156
+  },
+  "sequences_in_solved": 3189
+ },
+ "total": {
+  "calls": 5253,
+  "usd": 23.4,
+  "output_tokens": 41568450
+ }
+}

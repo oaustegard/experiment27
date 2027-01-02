@@ -1,0 +1,131 @@
+{
+ "sequences": {
+  "total": 13985,
+  "with_formula": 13300,
+  "formulas": 19893,
+  "status": {
+   "no model": 565,
+   "proved": 12448,
+   "no formula read": 515,
+   "unchecked: mismatch": 8,
+   "unchecked: timeout": 413,
+   "range": 24,
+   "false": 7,
+   "undecided": 5
+  },
+  "formula_verdicts": {
+   "proved": 18401,
+   "range": 25,
+   "false": 7,
+   "undecided": 5
+  },
+  "kinds": {
+   "generating function": {
+    "proved": 4370,
+    "range": 4,
+    "false": 5
+   },
+   "closed form": {
+    "proved": 1585,
+    "range": 1
+   },
+   "recurrence": {
+    "proved": 11384,
+    "range": 18,
+    "undecided": 4,
+    "false": 2
+   },
+   "closed form by residue": {
+    "proved": 581,
+    "range": 2
+   },
+   "order": {
+    "proved": 481,
+    "undecided": 1
+   }
+  },
+  "modelled": 12999,
+  "families": 1802,
+  "held_out": {
+   "sequences": 185,
+   "terms": 37214,
+   "failures": 0
+  },
+  "twin": {
+   "compared": 11252,
+   "equal": 11252,
+   "second_model_misses_a_listed_term": 31
+  },
+  "starts": {
+   "same": 4476,
+   "earlier": 1
+  },
+  "orders": {
+   "same": 850
+  },
+  "pinned": 7558,
+  "found": 467,
+  "shifted_gf": 17,
+  "prior": {
+   "known": 2177,
+   "in_corpus": 2152,
+   "also_decided_here": 1769,
+   "new_here": 10710,
+   "isitsolved": 1585,
+   "cited_in_entry": 206
+  }
+ },
+ "table lines": {
+  "total": 8985,
+  "with_formula": 8985,
+  "formulas": 9047,
+  "status": {
+   "proved": 8311,
+   "unchecked: timeout": 647,
+   "unchecked: error": 14,
+   "range": 1,
+   "unchecked: mismatch": 8,
+   "undecided": 4
+  },
+  "formula_verdicts": {
+   "proved": 8371,
+   "range": 1,
+   "undecided": 4
+  },
+  "kinds": {
+   "closed form": {
+    "proved": 517
+   },
+   "recurrence": {
+    "proved": 3753,
+    "range": 1
+   },
+   "order": {
+    "proved": 4101,
+    "undecided": 4
+   }
+  },
+  "modelled": 8316,
+  "families": 833,
+  "held_out": {
+   "sequences": 0,
+   "terms": 0,
+   "failures": 0
+  },
+  "twin": {
+   "compared": 0,
+   "equal": 0,
+   "second_model_misses_a_listed_term": 0
+  },
+  "starts": {
+   "same": 3097,
+   "later": 1
+  },
+  "orders": {
+   "same": 4101
+  },
+  "pinned": 3881,
+  "found": 0,
+  "shifted_gf": 0
+ }
+}

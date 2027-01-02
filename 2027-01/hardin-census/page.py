@@ -15,7 +15,8 @@ def main(corp, results, runs, prior, errata, summary):
     for f in out.glob("*.gz"):
         f.unlink()
     rows = json.load(open(corp))["rows"]
-    res, codes = F.best(results), F.all_codes(runs)
+    res = F.best(results)
+    code = {F.sha(c): c for v in F.all_codes(runs).values() for c in v}
     P = json.load(open(prior))
     T = R.table(rows, res)
     fams = sorted({r["fam"] for r in rows})
@@ -25,6 +26,9 @@ def main(corp, results, runs, prior, errata, summary):
     for r, x, v, st in T:
         ok = x is not None and x["status"] == "match"
         s = CODE.get(st, "o")
+        bad = not ok and any(c.get("fails_listed_data_at") is not None for c in r["claims"])      # no model, but the listed terms refute it
+        if bad:
+            s = "w"
         idx.append([int(r["id"][1:]), s, r["name"]])
         d = dict(o=r["off"], t=r["data"][:12], c=[])
         for i, c in enumerate(r["claims"]):
@@ -35,12 +39,14 @@ def main(corp, results, runs, prior, errata, summary):
                 for a, b in (("valid_from", "g"), ("holds_from", "h"), ("n", "n"), ("true", "tv"), ("rec", "r")):
                     if y.get(a) is not None:
                         e[b] = y[a]
+            elif c.get("fails_listed_data_at") is not None:
+                e["v"], e["n"] = "listed", c["fails_listed_data_at"]
             d["c"].append(e)
         if ok:
-            k = (fi[r["fam"]], x.get("model", 0))
+            k = (fi[r["fam"]], x["sha"])
             used[k] += 1
-            models[k] = codes[r["fam"]][k[1]]
-            d.update(m=x["matched"], s=x["raw"], N=x["N"], k="%d.%d" % k, nx=x["next"][:1])
+            models[k] = code[x["sha"]]
+            d.update(m=x["matched"], s=x["raw"], N=x["N"], k="%d.%s" % k, nx=x["next"][:1])
             if x.get("extend"):
                 d["e"] = x["extend"]["terms"]
             if x.get("twin", {}).get("equal"):
@@ -48,9 +54,13 @@ def main(corp, results, runs, prior, errata, summary):
             if x.get("true_recurrence"):
                 d["tr"] = x["true_recurrence"]
         elif x is not None:
-            d["why"] = {"timeout": "too many states for the budget", "mismatch": "the model does not reproduce the listed terms", "error": "the model fails on this title"}[x["status"]]
+            d["why"] = {"timeout": "the computation needs too much time or memory", "mismatch": "the counting model does not give all the listed terms", "error": "the counting model stops with an error on this title"}[x["status"]]
+        else:
+            d["why"] = "no worker wrote a working counting model for its title"
         if r["id"] in P["P"]:
             d["p"] = P["P"][r["id"]][0][0]
+        elif r["id"] in P["oeis"]:
+            d["p"] = "oeis"
         det.append(d)
 
     def put(name, o):
@@ -60,7 +70,7 @@ def main(corp, results, runs, prior, errata, summary):
     size = put("index.json.gz", idx)
     for k in range(0, len(det), PER):
         size += put("d%d.json.gz" % (k // PER), det[k:k + PER])
-    ms = {"%d.%d" % k: c for k, c in models.items()}
+    ms = {"%d.%s" % k: c for k, c in models.items()}
     shard = collections.defaultdict(dict)
     for k, c in ms.items():
         shard[int(k.split(".")[0]) // 150][k] = c
@@ -72,17 +82,22 @@ def main(corp, results, runs, prior, errata, summary):
     for e in E:
         what = e["what"][0].upper() + e["what"][1:]
         if e.get("correct_gf") and len(e["correct_gf"]) < 200:
-            what += "; the generating function is " + e["correct_gf"]
+            what += ". The correct generating function is " + e["correct_gf"]
         elif e.get("correct_from") is not None:
-            what += "; the correct recurrence has order %d and starts at n = %d" % (e["correct_order"], e["correct_from"])
+            what += ". The correct recurrence has order %d and is true from n = %d on" % (e["correct_order"], e["correct_from"])
         W.append([e["id"], e["by"], {"closed form by residue": "closed form"}.get(e["kind"], e["kind"]), what + "."])
     n = len({e["id"] for e in E})
-    (out / "wrong.json").write_text(json.dumps(dict(rows=W, note=(
-        "%d formulas in %d entries are wrong as printed. Every one already disagrees with a term listed in its own entry. No formula that fits all its listed terms failed later." if all(e["seen_in_listed_terms"] for e in E) else
-        "%d formulas in %d entries are wrong as printed.") % (len(E), n),
-        evidence="Three checks speak against that. R. H. Hardin printed the first n at which a recurrence starts to work for {:,} recurrences of sequences and tables, and the models, which never saw it, give the same n in all but {}. A second model, written from scratch, was proved equal to the first for {:,} of {:,} sequences where both could be compared. {:,} terms from longer OEIS lists, which the models also never saw, all match.".format(
-            sum(q["starts"].values()) + sum(b["starts"].values()), sum(v for s in (q, b) for k, v in s["starts"].items() if k != "same"),
-            q["twin"]["equal"], q["twin"]["compared"], q["held_out"]["terms"])), ensure_ascii=False))
+    assert all(e["seen_in_listed_terms"] for e in E)
+    sp, tp = q["starts"], b["starts"]
+    note = ("%d formulas in %d entries are wrong as printed. In each case the entry itself lists a term that the formula gets wrong. "
+            "The census found no formula that matches all the listed terms and fails later." % (len(E), n))
+    evidence = ("There is evidence that this is rare. R. H. Hardin often printed the first n for which a recurrence works. The workers never saw those numbers, and the counting models agree with {:,} of {:,} of them. In one of the two others, the entry is wrong. In the other, the recurrence works earlier than the entry says. "
+                "The OEIS also has longer lists of terms. For {:,} sequences chosen at random, the counting models gave the right value for all {:,} terms. "
+                "For most titles a second worker wrote another counting model without seeing the first. Both gave the listed terms for {:,} sequences, and in every case the two were proved to give the same count for every n.").format(
+                sp["same"] + tp["same"], sum(sp.values()) + sum(tp.values()), q["held_out"]["sequences"], q["held_out"]["terms"], q["twin"]["equal"])
+    assert sp["earlier"] + tp.get("earlier", 0) == 1 and sp.get("later", 0) + tp["later"] == 1
+    assert q["twin"]["equal"] == q["twin"]["compared"] and not q["held_out"]["failures"]
+    (out / "wrong.json").write_text(json.dumps(dict(rows=W, note=note, evidence=evidence), ensure_ascii=False))
     print(len(idx), "sequences", collections.Counter(x[1] for x in idx), len(ms), "models", round(size / 1e6, 2), "MB in", len(list(out.glob("*"))), "files")
 
 
