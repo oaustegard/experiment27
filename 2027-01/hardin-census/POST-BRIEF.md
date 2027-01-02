@@ -2,7 +2,7 @@
 
 ## Thesis
 
-When a small AI model only translates and an exact program does the deciding, thousands of unproved formulas in the OEIS can be settled in a day; nearly all of them are true, and each wrong one already disagrees with a number printed in its own entry.
+When a small AI model only translates and an exact program does the deciding, thousands of unproved formulas in the OEIS can be settled; nearly all of them are true, and each wrong one already disagrees with a number printed in its own entry.
 
 ## Stance
 
@@ -70,3 +70,36 @@ The journal at isitsolved.com: proved formulas for about 1,600 of the sequences 
 Rafał Wiktorowicz: a paper that proves the formulas of 364 of these entries.
 
 ## Answers
+
+Q: Did the job take a day? A: Leave the time out. The $27 is right: $23 at list price for the Haiku calls, which ran on a subscription, plus $4 that was paid for cloud computing.
+
+Q: Why do most early-start errors not appear among the 7,600 comparisons? A: The comparison uses the starting points that Hardin printed. Most early-start errors are in recurrences that other people added. Hardin's own six have no printed start at all: the entry gives the formula without a range, and it is true only from a later n.
+
+Q: What do 2,150 and 10,700 count? A: 10,700 counts sequences for which every formula was decided and no earlier proof was found. 2,150 counts all sequences in the census with an earlier proof, and about 400 of those were not decided here.
+
+Q: What are the remaining 500 entries? A: 515 entries have no formula that the program could read, and 34 have a wrong formula.
+
+Q: Is the number of true formulas 18,401? A: Yes.
+
+Q: Were the formulas by other people also marked as unproved? A: Nearly all stand under "Conjectures from ..." or "Empirical".
+
+Q: What do the colors in the figure mean? A: Use the figure /images/blog/SLUG/census.png. It has one small square for each of the 13,985 sequences, in order of their number in the OEIS. Dark blue: every formula proved (12,448). Red dots: a wrong formula (34). Gray: not settled, or no formula that the program could read (1,503). The legend is in the image.
+
+Q: How many states does the A202117 program have? A: 10, after states that behave alike are merged. So agreement for 10 values of n in a row, starting at n = 9, proves that formula for every n > 8.
+
+Q: An example of a wrong formula? A: A189808, "Number of right triangles on a (n+1) X 4 grid", has the line "a(n) = 3*a(n-1) - 3*a(n-2) + a(n-3) for n>8", added by someone other than Hardin. At n = 10 it gives 1,836, and the entry lists 1,840. It is true from n = 12 on. https://oeis.org/A189808
+
+Q: How was the limit of 60 found, and could another exist? A: It was one program in one family, used for all ten sequences. The disagreement far beyond the listed terms pointed to it. I then listed every fixed number in all the programs, read the list, and found no other limit that changes a count. Another kind of misreading could still be there.
+
+Q: Have the errors been reported to the OEIS? A: No. Nothing has been submitted.
+
+Q: The Wiktorowicz paper? A: "Proofs of the conjectured recurrences and generating functions for the adjacent-digits family", 2026, https://oeis.org/A126371/a126371_1.pdf
+
+Q: What does a family's worker see? A: A few titles from the family, with the first nine terms of each.
+
+Q: Did the calls cost $23? A: That is what they would have cost at list price. They ran on a subscription.
+
+Corrections to the first draft:
+- "all 13,985 entries by one contributor": these are the entries by Hardin that contain the word "empirical" or "conjecture", not all of his entries.
+- "One checking program applied it to every sequence": it applied the method to about 12,400 sequences. For about 600 others, n limits the size of the numbers in the array and the length is fixed. The checking program counted those exactly with a library called barvinok.
+- Use the example A189808 in the section on errors.

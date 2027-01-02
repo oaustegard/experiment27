@@ -13,5 +13,5 @@ code read a failed search as "no such recurrence", so three true claims (OEIS A2
 were reported as false. Their coefficients were above the cap.
 
 Return three values (true, false, unknown), let only an exact counterexample produce false, and count
-the unknowns in the report. Test with an input whose answer lies beyond each cap. The author's tests had
-missed this fault. An agent that got the code, without being told what to expect, found it.
+the unknowns in the report. Test with an input whose answer lies beyond each cap. My own tests had
+missed this fault. Have someone else review the code: an agent that was not told what to expect found it.
