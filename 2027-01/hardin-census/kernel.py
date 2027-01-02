@@ -398,6 +398,8 @@ def eventually(chain, claim):
     vals = {int(n): int(v) for n, v in claim.get("values", [])}
     start = min(vals) if vals else claim["from"]
     burn = max(start, chain.T + d) if hasattr(chain, "T") else start + (chain.N + 1) * m
+    if vals:                                  # a generating function's numerator can outlast the chain's transient
+        burn = max(burn, claim["from"])
     stop = burn + (chain.N + d + 1) * m
     lo = min(start, claim["from"] - d)
     hist, last = {}, None
@@ -461,42 +463,54 @@ def _bm(s, p):
     return [-x % p for x in C[1:l + 1]]
 
 
-def decide_order(chain, claim):
-    """Claim: some linear recurrence of order <= r holds for every n >= n0. Returns
-    (verdict, coefs or None, how). The candidate comes from Berlekamp-Massey mod p on 2r+40 terms and is
-    then proved over the integers. If those terms already need more than r coefficients mod p, a Hankel
-    determinant of size r+1 is nonzero, so no recurrence of order r exists over the rationals either."""
-    r, n0 = claim["order"], claim["from"]
-    s = [a for _, a in chain.stream(n0 - r, n0 + r + 40)]
-    p = (1 << 127) - 1
-    c = _bm([x % p for x in s], p)
-    if len(c) > r:
-        return "refuted", None, "needs order %d or more from n=%d" % (len(c), n0)
-    c = [x if x <= p // 2 else x - p for x in c] or [0]
-    if any(abs(x) > 1 << 100 for x in c):
-        return "undecided", None, "coefficients are not integers"
-    v = decide(chain, {"values": [], "rec": [str(x) for x in c], "from": n0 - r + len(c)})
-    if v[0] == "proved":
-        return "proved", c, "recurrence of order %d found; %s" % (len(c), v[2])
-    return "undecided", None, "candidate of order %d fails at n=%d" % (len(c), v[1])
+def decide_order(chain, claim, off):
+    """Claim: "recurrence of order r". The entry does not say from which n it holds, so the claim is read as
+    "a recurrence of order <= r holds from some n on". Returns (verdict, coefs or None, first n, how).
+    Once a recurrence of order d with nonzero last coefficient is proved and the window it came from needs d
+    mod p, no shorter recurrence holds over the rationals for any tail of the sequence."""
+    t = true_recurrence(chain, off)
+    if t is None:
+        return "undecided", None, None, "no recurrence of order 600 or less found"
+    d = len(t[0]) if any(t[0]) else 0
+    if d > claim["order"]:
+        return "refuted", t[0], t[1], "the shortest recurrence has order %d" % d
+    return "proved", t[0], t[1], "recurrence of order %d proved from n=%d" % (d, t[1])
 
 
-def true_recurrence(chain, off):
-    """Shortest recurrence that holds from some n on, with integer coefficients, proved by decide.
-    Returns (coefs, first n where it holds) or None if the coefficients are not (small) integers."""
-    lo = max(off, chain.T) if hasattr(chain, "T") else off + chain.N
-    s = [a for _, a in chain.stream(lo, lo + 2 * chain.N + 4)]
-    p = (1 << 127) - 1
-    c = _bm([x % p for x in s], p)
-    c = [x if x <= p // 2 else x - p for x in c]
-    if any(abs(x) > 1 << 100 for x in c):
-        return None
-    if not c:
-        c = [0]
-    claim = {"values": [], "rec": [str(x) for x in c], "from": off + len(c)}
-    v = decide(chain, claim)
-    n0 = claim["from"] if v[0] == "proved" else eventually(chain, claim)
-    return None if n0 is None else (c, n0)
+def true_recurrence(chain, off, max_order=600):
+    """Shortest recurrence with integer coefficients that holds from some n on, proved by decide.
+    Returns (coefs, first n where it holds) or None if none of order <= max_order is found.
+
+    Berlekamp-Massey mod p proposes a candidate from a window that skips the first terms; windows
+    grow until the order is well below half their length and the candidate is proved. Its last
+    coefficient is nonzero, so no shorter recurrence can take over at a later n."""
+    p = (1 << 1279) - 1                        # prime; coefficients can pass 2^200 at order 90
+    top = min(2 * max_order + 60, 2 * (chain.N + getattr(chain, "T", 0)) + 60) * 4 // 3 + 4
+    terms, L, tried = [], 48, None
+    it = chain.stream(off, off + top)
+    while True:
+        L = min(L, top)
+        while len(terms) < L:
+            terms.append(next(it)[1])
+        w = terms[L // 4:]
+        c = _bm([x % p for x in w], p)
+        while c and c[-1] == 0:
+            c.pop()
+        if 2 * len(c) + 16 <= len(w) and c != tried:
+            tried = c
+            q = [x if x <= p // 2 else x - p for x in c] or [0]
+            d = len(q)
+            if all(abs(x) <= 1 << 1000 for x in q):
+                nz = [(i + 1, x) for i, x in enumerate(q) if x]
+                k = L - 1
+                while k >= d and terms[k] == sum(x * terms[k - i] for i, x in nz):
+                    k -= 1
+                n0 = off + k + 1               # first n of the unbroken run that reaches the window's end
+                if k < L // 4 + d and decide(chain, {"values": [], "rec": [str(x) for x in q], "from": n0})[0] == "proved":
+                    return q, n0
+        if L == top:
+            return None
+        L *= 2
 
 
 def minimal_recurrence(chain, p=2147483629):

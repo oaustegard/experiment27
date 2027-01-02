@@ -5,14 +5,14 @@ JOB: {"instances": [{"id", "code", "code2"?, "name", "off", "data": [..], "claim
       "max_states", "seconds"}
 With code2 (an independently written model), the two automata are proved equal for all n.
 """
-import collections, functools, itertools, json, math, os, re, signal, string, sys, time, resource
+import ast, collections, fractions, functools, itertools, json, math, os, re, signal, string, sys, time, resource
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kernel as K
 import lattice as Lt
 import claims as C
 
 sys.setrecursionlimit(20000)
-ALLOWED = {m.__name__: m for m in (collections, functools, itertools, math, re, string)}
+ALLOWED = {m.__name__: m for m in (collections, fractions, functools, itertools, math, re, string)}
 ALLOWED["heapq"] = __import__("heapq"); ALLOWED["bisect"] = __import__("bisect"); ALLOWED["operator"] = __import__("operator")
 
 
@@ -27,13 +27,38 @@ def on_alarm(*a):
     raise Alarm()
 
 
+BANNED = {"getattr", "setattr", "delattr", "vars", "globals", "locals", "exec", "eval", "compile", "open", "super", "object", "type", "breakpoint", "input", "dir"}
+
+
+def vet(code):
+    """The model shares a process with the checker, so refuse any code that could reach the checker's own
+    objects: names and attributes with a leading underscore, frames, reflection, writing to attributes, and
+    modules other than ALLOWED."""
+    for x in ast.walk(ast.parse(code)):
+        bad = None
+        if isinstance(x, ast.Attribute):
+            if not isinstance(x.ctx, ast.Load):
+                bad = "assigning to an attribute"
+            elif re.match(r"_|gi_|cr_|ag_|tb_|f_|co_|func_|im_|mro$|with_traceback$", x.attr):
+                bad = "attribute " + x.attr
+        elif isinstance(x, ast.Name) and (x.id in BANNED or x.id.startswith("__")):
+            bad = "name " + x.id
+        elif isinstance(x, (ast.Import, ast.ImportFrom)):
+            for m in [a.name for a in x.names] if isinstance(x, ast.Import) else [x.module or ""]:
+                if m.split(".")[0] not in ALLOWED:
+                    bad = "module " + m
+        elif isinstance(x, ast.ClassDef):
+            bad = "class definitions"
+        if bad:
+            raise K.ModelError("not allowed in a model: " + bad)
+
+
 def load(code):
     import builtins
+    vet(code)
     def imp(name, g=None, l=None, fromlist=(), level=0):
         if name.split(".")[0] in ALLOWED:
             return __import__(name, g, l, fromlist, level)
-        if name == "kernel":
-            return K
         raise ImportError("module %s is not available" % name)
     b = dict(vars(builtins)); b["__import__"] = imp
     for k in ("open", "exec", "eval", "input", "compile", "breakpoint"):
@@ -83,15 +108,10 @@ def one(inst, max_states, seconds):
         for c in inst.get("claims", []):
             try:
                 if c.get("order"):
-                    v, co, how = K.decide_order(ch, c)
-                    r = {"verdict": v, "how": how}
-                    if co:
-                        r["rec"] = [str(x) for x in co]
-                        r["valid_from"] = K.first_valid(ch, {"rec": co, "from": c["from"] - c["order"] + len(co)}, inst["off"])
-                    elif v == "refuted":
-                        tr = K.true_recurrence(ch, off)
-                        r["holds_from"] = max(tr[1], off + c["order"]) if tr and len(tr[0]) <= c["order"] else None
-                        r["rec"] = tr and [str(x) for x in tr[0]]
+                    v, co, n0, how = K.decide_order(ch, c, off)
+                    r = {"verdict": v, "how": how, "rec": co and [str(x) for x in co], "valid_from": n0}
+                    if v == "proved" and n0 > c.get("stated_from", n0):       # the entry says it starts earlier
+                        r.update(verdict="refuted", holds_from=n0)
                     out["claims"].append(r)
                     continue
                 v, n, how = K.decide(ch, c)

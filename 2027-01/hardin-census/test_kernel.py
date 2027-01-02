@@ -188,6 +188,39 @@ def test_eventually():
     assert K.eventually(off, dict(rec, rec=["0"])) is None
 
 
+def test_eventually_gf():
+    """A generating function whose numerator is longer than the chain is large."""
+    two = K.Chain(K.automaton(0, lambda s, j: [0, 0], lambda s: 1))
+    off_by = lambda k: dict(values=[[n, str(2 ** n + (n == k))] for n in range(k + 1)], rec=["2"], **{"from": k + 2})
+    for k in (5, 9, 50):
+        c = off_by(k); c["values"].append([k + 1, str(2 ** (k + 1))])
+        assert K.decide(two, c)[:2] == ("refuted", k)
+        assert K.eventually(two, c) == k + 1
+    poly = dict(values=[[n, str(2 * (n == 5))] for n in range(6)], rec=["0"], **{"from": 6})
+    assert K.eventually(K.Chain(K.automaton(0, lambda s, j: [], lambda s: 0)), poly) == 6
+
+
+def test_vet():
+    import verify as V
+    ok = "import re\nfrom itertools import product\ndef model(name, nums):\n    return automaton(0, lambda s, j: [0, 0], lambda s: 1)"
+    V.load(ok)
+    for bad in ("import kernel", "import sys", "grid.__globals__", "g = (x for x in []); g.gi_frame", "import math\nmath.gcd = 1", "getattr(grid, 'x')",
+                "__builtins__", "class A: pass"):
+        try:
+            V.load(bad + "\n" + ok)
+        except K.ModelError:
+            continue
+        raise AssertionError(bad)
+
+
+def test_claim_left_sides():
+    import claims as C
+    e = lambda l: C.extract(dict(off="0", data=["0", "1", "3", "6", "10"], F=["Empirical: " + l], C=[], auth="R. H. Hardin"))[0]
+    for l in ("a(n) = (1/2)*n^2 + (1/2)*n", "2*a(n) = n^2 + n", "-2*a(n) = -n^2 - n"):
+        assert [int(v) for _, v in e(l)[0]["values"]][:3] == [0, 1, 3], l
+    assert e("a(n-1)+a(n) = n^2") == [] and e("x/(1-x) for n>5") == []
+
+
 def test_true_recurrence():
     def step(s, j):
         return ["x", "x", 1] if s == "s" else ["x", "x"] if s == "x" else [s + 1] if s < 8 else []
@@ -199,15 +232,21 @@ def test_true_recurrence():
 
 def test_order():
     fib = K.Chain(K.automaton(0, lambda s, j: [0, 1] if s == 0 else [0], lambda s: 1))
-    assert K.decide_order(fib, {"order": 2, "from": 2})[:2] == ("proved", [1, 1])
-    assert K.decide_order(fib, {"order": 3, "from": 3})[:2] == ("proved", [1, 1])
-    assert K.decide_order(fib, {"order": 1, "from": 1})[0] == "refuted"
+    assert K.decide_order(fib, {"order": 2}, 0)[:3] == ("proved", [1, 1], 2)
+    assert K.decide_order(fib, {"order": 3}, 0)[:3] == ("proved", [1, 1], 2)
+    assert K.decide_order(fib, {"order": 1}, 0)[0] == "refuted"
     def step(s, j):
         return ["x", "x", 1] if s == "s" else ["x", "x"] if s == "x" else [s + 1] if s < 8 else []
     c = K.Chain(K.automaton("s", step, lambda s: 1 if s in ("x", "s") else {3: 7, 6: 5}.get(s, 0)))
-    assert K.decide_order(c, {"order": 1, "from": 8})[:2] == ("proved", [2])
-    assert K.decide_order(c, {"order": 1, "from": 7})[0] == "refuted"
-    assert K.decide_order(c, {"order": 2, "from": 8})[:2] == ("proved", [2, 0])
+    assert K.decide_order(c, {"order": 1}, 0)[:3] == ("proved", [2], 8)
+    # large coefficients: a walk on 30 states with weights, order 30, compared with the exact terms
+    import random
+    rng = random.Random(5)
+    w = {s: [rng.randrange(30) for _ in range(300)] for s in range(30)}
+    big = K.Chain(K.automaton(0, lambda s, j: w[s], lambda s: s + 1))
+    rec, n0 = K.true_recurrence(big, 0)
+    assert max(abs(x) for x in rec) > 1 << 100
+    assert all(big.a(n) == sum(x * big.a(n - i - 1) for i, x in enumerate(rec)) for n in range(n0, n0 + 80))
 
 
 def test_lattice():
