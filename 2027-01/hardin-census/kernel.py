@@ -321,6 +321,18 @@ class Chain:
             raise ModelError("the count for n=%d is not divisible by %d" % (n, self.den))
         return v // self.den
 
+    def stream(self, n0, n1):
+        """(n, a(n)) for n0 <= n <= n1 without keeping the vectors."""
+        v = self.vec(max(n0 + self.shift, 0))
+        for n in range(max(n0, -self.shift), n1 + 1):
+            if time.time() > self.deadline:
+                raise Budget("time limit in exact arithmetic")
+            x = v[self.s] * self.num
+            if x % self.den:
+                raise ModelError("the count for n=%d is not divisible by %d" % (n, self.den))
+            yield n, x // self.den
+            v = self.matvec(v)
+
     def decide_recurrence(self, coefs, n_from, modulus=1, residue=0):
         """Claim: a(n) = sum coefs[i-1] a(n-i) for every n >= n_from with n = residue mod modulus.
         Returns ("proved", how) or ("refuted", n)."""
@@ -367,17 +379,104 @@ def decide(chain, claim):
     return "proved", None, info
 
 
-def first_valid(chain, claim):
-    """Smallest n from which the claimed recurrence really holds (after decide said proved)."""
+def eventually(chain, claim):
+    """For a refuted claim: the smallest n0 from which it holds for every later n, or None if it
+    fails for infinitely many n.
+
+    The error e(n) (claimed minus true value, or the residual of the recurrence) satisfies a linear
+    recurrence. On an automaton, after N steps (N = dimension) the nilpotent part is gone, and from
+    there the error is zero for ever once it is zero at N + d consecutive n of the residue class;
+    a nonzero error after that point therefore comes back for ever. On a lattice count the same
+    holds after the threshold T with N = period * (degree + 1)."""
+    rec = claim.get("rec")
+    if rec is None:
+        return None
+    c = [int(x) for x in rec]
+    d = len(c)
+    nz = [(i + 1, x) for i, x in enumerate(c) if x]
+    m, r = claim.get("mod") or (1, 0)
+    vals = {int(n): int(v) for n, v in claim.get("values", [])}
+    start = min(vals) if vals else claim["from"]
+    burn = max(start, chain.T + d) if hasattr(chain, "T") else start + (chain.N + 1) * m
+    stop = burn + (chain.N + d + 1) * m
+    lo = min(start, claim["from"] - d)
+    hist, last = {}, None
+    for n, a in chain.stream(lo, stop):
+        if vals:
+            if n in vals:
+                hist[n] = vals[n]
+            elif n >= claim["from"] and all(n - i in hist for i, _ in nz):
+                hist[n] = sum(x * hist[n - i] for i, x in nz)
+            if n not in hist or (n - r) % m:
+                continue
+            bad = hist[n] != a
+        else:
+            hist[n] = a
+            if n < claim["from"] or (n - r) % m:
+                continue
+            bad = a != sum(x * hist[n - i] for i, x in nz)
+        if bad:
+            last = n
+            if n >= burn:
+                return None
+        hist.pop(n - d - 1, None)
+    return start if last is None else last + 1
+
+
+def first_valid(chain, claim, off):
+    """Smallest n from which the claimed recurrence holds, using terms from the entry's offset on
+    (after decide said proved)."""
     c = [int(x) for x in claim["rec"]]
     d = len(c)
     n = claim["from"]
-    while n - 1 - d + chain.shift >= 0:
+    while n - 1 - d >= off:
         k = n - 1
         if chain.a(k) != sum(x * chain.a(k - i - 1) for i, x in enumerate(c) if x):
             break
         n = k
     return n
+
+
+def _bm(s, p):
+    """Berlekamp-Massey: the shortest c with s[i] = sum c[j-1] s[i-j] mod p."""
+    C, B, l, m, b = [1], [1], 0, 1, 1
+    for i in range(len(s)):
+        d = s[i]
+        for j in range(1, min(l, len(C) - 1) + 1):
+            d += C[j] * s[i - j]
+        d %= p
+        if d == 0:
+            m += 1
+            continue
+        T = list(C)
+        q = d * pow(b, p - 2, p) % p
+        C += [0] * (len(B) + m - len(C))
+        for j, y in enumerate(B):
+            C[j + m] = (C[j + m] - q * y) % p
+        if 2 * l <= i:
+            l, B, b, m = i + 1 - l, T, d, 1
+        else:
+            m += 1
+    C += [0] * (l + 1 - len(C))
+    return [-x % p for x in C[1:l + 1]]
+
+
+def true_recurrence(chain, off):
+    """Shortest recurrence that holds from some n on, with integer coefficients, proved by decide.
+    Returns (coefs, first n where it holds) or None if the coefficients are not (small) integers."""
+    lo = max(off, chain.T) if hasattr(chain, "T") else off + chain.N
+    s = [a for _, a in chain.stream(lo, lo + 2 * chain.N + 4)]
+    p = (1 << 127) - 1
+    c = _bm([x % p for x in s], p)
+    c = [x if x <= p // 2 else x - p for x in c]
+    if any(abs(x) > 1 << 100 for x in c):
+        return None
+    if not c:
+        c = [0]
+    claim = {"values": [], "rec": [str(x) for x in c], "from": off + len(c)}
+    v = decide(chain, claim)
+    n0 = claim["from"] if v[0] == "proved" else eventually(chain, claim)
+    return None if n0 is None else (c, n0)
 
 
 def minimal_recurrence(chain, p=2147483629):

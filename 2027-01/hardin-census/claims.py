@@ -372,8 +372,13 @@ def extract(entry, linked=None):
         try:
             g = re.search(r"g\.?\s?f\.?\s*(?:is|for [^:]*)?\s*[:=]?\s*(?:[GAfF]\(x\)\s*=)?\s*(.+)$", core, re.I)
             a = re.search(r"\ba\(n\)\s*=\s*(.+)$", core)
+            mul = a and re.search(r"(\d+)\s*\*\s*$", core[:a.start()])
+            if a and not mul and re.search(r"[*)]\s*$", core[:a.start()]):
+                raise Skip("left side is not a(n)")
             if a and not (g and g.start() < a.start()):
                 t = a[1]
+                if mul:
+                    t = "(%s)/%s" % (t.strip().rstrip(". "), mul[1])
                 if t.count("=") and not re.search(r"=.*a\(n", t):
                     t = t.split("=")[0]
                 c = claim_from_E(parse_n(t), nfrom, off, md)

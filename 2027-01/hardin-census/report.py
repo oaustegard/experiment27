@@ -1,0 +1,68 @@
+"""Final numbers and the per-sequence result table.
+
+usage: report.py CORPUS.json TABLES.json PRIOR.json OUT_DIR RESULTS.jsonl,... [TABLE_RESULTS.jsonl,...]
+
+Statuses per sequence: proved (every parsed formula holds as stated), range (true only from a later n
+than stated), false (some formula fails for infinitely many n), undecided, no model."""
+import collections, csv, json, pathlib, sys
+import fullrun as F
+
+
+def verdict(c):
+    if c["verdict"] == "proved":
+        return "proved"
+    if c["verdict"] != "refuted":
+        return "undecided"
+    h = c.get("holds_from")
+    return "range" if isinstance(h, int) else "false" if h is None and "holds_from" in c else "refuted"
+
+
+def table(rows, res):
+    out = []
+    for r in rows:
+        x = res.get(r["id"])
+        v = [verdict(c) for c in x["claims"]] if x and x["status"] == "match" else []
+        st = ("no model" if x is None else "unchecked: " + x["status"] if x["status"] != "match" else "no formula read" if not v else
+              "false" if "false" in v else "refuted" if "refuted" in v else "range" if "range" in v else "undecided" if "undecided" in v else "proved")
+        out.append((r, x, v, st))
+    return out
+
+
+def main(corp, tabs, prior, outdir, results, tres=""):
+    out = pathlib.Path(outdir); out.mkdir(exist_ok=True)
+    P = json.load(open(prior)); done = set(P["P"]) | set(P["first"])
+    C = json.load(open(corp))["rows"]
+    S = {}
+    for label, rows, files in (("sequences", C, results), ("table lines", json.load(open(tabs))["rows"], tres)):
+        if not files:
+            continue
+        T = table(rows, F.best(files))
+        cs, cv, kinds = collections.Counter(), collections.Counter(), collections.defaultdict(collections.Counter)
+        ext = [0, 0, 0]; twin = [0, 0]
+        with open(out / (label.replace(" ", "_") + ".csv"), "w", newline="") as f:
+            w = csv.writer(f); w.writerow("id status formulas verdicts listed_terms_matched states merged_states title".split())
+            for r, x, v, st in T:
+                cs[st] += 1; cv.update(v)
+                if v:
+                    for c, q in zip(r["claims"], v):
+                        kinds[c["kind"]][q] += 1
+                if x and x["status"] == "match":
+                    e = x.get("extend")
+                    if e:
+                        ext[0] += 1; ext[1] += e["terms"]; ext[2] += e["first_bad"] is not None
+                    if x.get("twin"):
+                        twin[0] += 1; twin[1] += bool(x["twin"]["equal"])
+                w.writerow([r["id"], st, len(r["claims"]), " ".join(v), x.get("matched") if x else "", x.get("raw") if x else "", x.get("N") if x else "", r["name"]])
+        ok = [(r, st) for r, x, v, st in T if x and x["status"] == "match"]
+        S[label] = dict(total=len(T), with_formula=sum(bool(r["claims"]) for r in rows), formulas=sum(len(r["claims"]) for r in rows), status=dict(cs), formula_verdicts=dict(cv),
+                        kinds={k: dict(v) for k, v in kinds.items()}, modelled=len(ok), families=len({r["fam"] for r, _ in ok}),
+                        held_out=dict(sequences=ext[0], terms=ext[1], failures=ext[2]), twin=dict(compared=twin[0], equal=twin[1]))
+        if label == "sequences":
+            good = {r["id"] for r, st in ok if st in ("proved", "range", "false")}
+            S[label]["prior"] = dict(known=len(done), in_corpus=len(done & {r["id"] for r in rows}), also_decided_here=len(done & good), new_here=len(good - done))
+    (out / "summary.json").write_text(json.dumps(S, indent=1))
+    print(json.dumps(S, indent=1))
+
+
+if __name__ == "__main__":
+    main(*sys.argv[1:])

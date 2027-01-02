@@ -366,6 +366,10 @@ class LatticeCount:
             self.cache[n] = int(tot)
         return self.cache[n]
 
+    def stream(self, n0, n1):
+        for n in range(max(n0, 0), n1 + 1):
+            yield n, self.a(n)
+
     def decide_recurrence(self, coefs, n_from, modulus=1, residue=0):
         d = len(coefs)
         if n_from - d < 0:

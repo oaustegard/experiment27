@@ -33,7 +33,7 @@ class LLM:
         s.quota = {}
         s.system = (HERE / manual).read_text()
 
-    def ask(s, prompt, model, effort, meta, timeout=420):
+    def ask(s, prompt, model, effort, meta, timeout=420, system=None):
         for tr in range(5):
             if s.usd >= s.max_usd:
                 raise Stop("spending cap")
@@ -43,7 +43,7 @@ class LLM:
                 time.sleep(30)
             cmd = ["claude", "-p", "--model", model, "--effort", effort, "--output-format", "stream-json", "--verbose", "--tools", "",
                    "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--session-id", str(uuid.uuid4()),
-                   "--system-prompt", s.system]
+                   "--system-prompt", system or s.system]
             t0 = time.time()
             try:
                 p = subprocess.run(cmd, input=prompt, capture_output=True, text=True, timeout=timeout, env=child_env(), cwd="/tmp")
@@ -149,11 +149,18 @@ def feedback(res, tests):
 CODE = re.compile(r"```(?:python)?\s*\n(.*?)```", re.S)
 
 
-def solve(fam, rows, llm, a, vsem):
+def solve(fam, rows, llm, a, vsem, old=None):
+    """old = (code, {id: failing result}, note): start from a model that fails on part of the family."""
     tests = pick(rows)
+    if old:
+        bad = sorted((r for r in rows if r["id"] in old[1]), key=lambda x: (x["growth"], x["id"]))
+        tests = (bad[:2] + bad[len(bad) // 2:len(bad) // 2 + 1] if len(bad) > 2 else bad) + [r for r in tests if r["id"] not in old[1]][:2]
     base = prompt1(rows, tests)
     best, history, cannot = None, [], 0
     prompt = base
+    if old:
+        prompt += "\nA previous attempt:\n```python\n%s\n```\nThe checker says:\n%s\n%s\nFind the cause by working out the smallest wrong case by hand, then write a corrected model in full that is right for the whole family." % (
+            old[0][:9000], feedback([r for i, r in old[1].items() if any(x["id"] == i for x in tests)], tests), old[2])
     for n in range(a.attempts):
         effort = a.effort if n < 2 else "medium" if n < 3 else "high"
         txt = llm.ask(prompt, a.model, effort, dict(fam=fid(fam), n=n, tag=a.tag))
@@ -209,6 +216,17 @@ def run(a):
     if a.only:
         ids = set(open(a.only).read().split())
         fam = {k: v for k, v in fam.items() if fid(k) in ids}
+    old = {}
+    if a.repair:                                   # RESULTS.jsonl,..:RUN.jsonl,..[:NOTES.json {id: text}]
+        import fullrun as F
+        rs, runs, notes = (a.repair.split(":") + [""])[:3]
+        code, bad = F.codes(runs), F.best(rs)
+        notes = json.load(open(notes)) if notes else {}
+        for k in fam:
+            f = {r["id"]: bad[r["id"]] for r in fam[k] if r["id"] in bad and (bad[r["id"]]["status"] in ("mismatch", "error") or r["id"] in notes)}
+            if f and k in code:
+                old[k] = (code[k], f, "\n".join(sorted({notes[i] for i in f if i in notes})))
+        fam = {k: fam[k] for k in old}
     done = {json.loads(l)["fid"] for l in open(recf)} if recf.exists() else set()
     todo = [k for k in fam if fid(k) not in done]
     if a.families:
@@ -224,7 +242,7 @@ def run(a):
         if stop or (rd / "STOP").exists():
             return
         try:
-            r = solve(k, fam[k], llm, a, vsem)
+            r = solve(k, fam[k], llm, a, vsem, old.get(k))
         except Stop as e:
             stop.append(str(e)); return
         except Exception as e:
@@ -261,7 +279,7 @@ if __name__ == "__main__":
     r.add_argument("--families", type=int, default=0); r.add_argument("--seed", type=int, default=1); r.add_argument("--llm", type=int, default=20)
     r.add_argument("--verify", type=int, default=4); r.add_argument("--attempts", type=int, default=4); r.add_argument("--max-usd", type=float, default=20)
     r.add_argument("--week-stop", type=float, default=0.42); r.add_argument("--tag", default="first"); r.add_argument("--effort", default="low")
-    r.add_argument("--model", default="haiku"); r.add_argument("--seconds", type=int, default=25); r.add_argument("--only"); r.add_argument("--manual", default="MANUAL.md")
+    r.add_argument("--model", default="haiku"); r.add_argument("--seconds", type=int, default=25); r.add_argument("--only"); r.add_argument("--manual", default="MANUAL.md"); r.add_argument("--repair")
     s = sp.add_parser("status"); s.add_argument("run")
     a = ap.parse_args()
     (run if a.cmd == "run" else status)(a)

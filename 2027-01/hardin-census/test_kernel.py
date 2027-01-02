@@ -169,6 +169,34 @@ def test_random_mutations(seed=0, trials=150):
         assert (v[0], v[1]) == (("proved", None) if first is None else ("refuted", first)), (v, first)
 
 
+def test_eventually():
+    # a(n) = 2^n + (7 at n=3, 5 at n=6): the states of a path that dies, plus a full shift
+    def step(s, j):
+        if s == "x":
+            return ["x", "x"]
+        return [s + 1] if s < 8 else []
+    m = K.automaton("s", lambda s, j: ["x", "x", 1] if s == "s" else step(s, j), lambda s: 1 if s in ("x", "s") else {3: 7, 6: 5}.get(s, 0))
+    c = K.Chain(m)
+    assert [c.a(n) for n in range(8)] == [1, 2, 4, 15, 16, 32, 69, 128]
+    rec = dict(values=[], rec=["2"], **{"from": 1})
+    assert K.decide(c, rec)[:2] == ("refuted", 3) and K.eventually(c, rec) == 8
+    closed = dict(values=[[0, "1"]], rec=["2"], **{"from": 1})
+    assert K.decide(c, closed)[0] == "refuted" and K.eventually(c, closed) == 7
+    assert K.eventually(c, dict(closed, values=[[0, "3"]])) is None
+    assert K.eventually(c, dict(rec, rec=["3"])) is None
+    off = K.Chain(K.automaton(0, lambda s, j: [s + 1, s + 1] if s < 40 else [0], lambda s: int(s == 40)))  # first nonzero late
+    assert K.eventually(off, dict(rec, rec=["0"])) is None
+
+
+def test_true_recurrence():
+    def step(s, j):
+        return ["x", "x", 1] if s == "s" else ["x", "x"] if s == "x" else [s + 1] if s < 8 else []
+    c = K.Chain(K.automaton("s", step, lambda s: 1 if s in ("x", "s") else {3: 7, 6: 5}.get(s, 0)))
+    assert K.true_recurrence(c, 0) == ([2], 8)
+    fib = K.Chain(K.automaton(0, lambda s, j: [0, 1] if s == 0 else [0], lambda s: 1))
+    assert K.true_recurrence(fib, 0) == ([1, 1], 2)
+
+
 def test_lattice():
     """barvinok counts against brute force, and decisions on true and corrupted recurrences"""
     cases = [

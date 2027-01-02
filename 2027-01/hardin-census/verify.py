@@ -84,8 +84,12 @@ def one(inst, max_states, seconds):
                 if v == "refuted":
                     r["n"] = n
                     r["true"] = str(ch.a(n))
+                    try:
+                        r["holds_from"] = K.eventually(ch, c)
+                    except K.Budget as e:
+                        r["holds_from"] = "unknown: " + str(e)
                 elif c.get("rec") and c["kind"] == "recurrence":
-                    r["valid_from"] = K.first_valid(ch, c)
+                    r["valid_from"] = K.first_valid(ch, c, inst["off"])
             except K.ModelError as e:
                 r = {"verdict": "error", "how": str(e)}
             out["claims"].append(r)
@@ -95,6 +99,9 @@ def one(inst, max_states, seconds):
             ext = {int(k): int(v) for k, v in inst["extend"].items()}
             bad = [n for n in sorted(ext) if n >= off and ch.a(n) != ext[n]]
             out["extend"] = {"terms": len(ext), "first_bad": bad[0] if bad else None}
+        if inst.get("correct"):
+            tr = K.true_recurrence(ch, off)
+            out["true_recurrence"] = None if tr is None else {"rec": [str(x) for x in tr[0]], "from": tr[1]}
         if inst.get("order") and isinstance(ch, K.Chain):
             out["order"] = K.minimal_recurrence(ch)
         if inst.get("code2"):

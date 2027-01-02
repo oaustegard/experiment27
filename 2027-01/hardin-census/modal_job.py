@@ -6,7 +6,7 @@ import modal
 
 app = modal.App("hardin-census")
 URL = "https://downloads.python.org/pypy/pypy3.11-v7.3.20-linux64.tar.bz2"
-image = (modal.Image.debian_slim().apt_install("curl", "bzip2")
+image = (modal.Image.micromamba(python_version="3.11").micromamba_install("barvinok", channels=["conda-forge"]).apt_install("curl", "bzip2")
          .run_commands("mkdir -p /opt/pypy && curl -sSfL %s | tar xj -C /opt/pypy --strip-components=1" % URL)
          .add_local_file("kernel.py", "/w/kernel.py").add_local_file("claims.py", "/w/claims.py").add_local_file("lattice.py", "/w/lattice.py").add_local_file("verify.py", "/w/verify.py"))
 CFG = json.load(open("cfg.json")) if os.path.exists("cfg.json") else {"gb": 4, "timeout": 1800, "containers": 90}
@@ -17,7 +17,7 @@ CFG = json.load(open("cfg.json")) if os.path.exists("cfg.json") else {"gb": 4, "
 def batch(job):
     try:
         p = subprocess.run(["/opt/pypy/bin/pypy3", "/w/verify.py", "-"], input=json.dumps(job), capture_output=True, text=True,
-                           timeout=CFG["timeout"] - 30)
+                           timeout=CFG["timeout"] - 30, env=dict(os.environ, ISCC="/opt/conda/bin/iscc"))
         out, err = p.stdout, p.stderr[-300:]
     except subprocess.TimeoutExpired as e:
         out, err = (e.stdout or b"").decode(), "batch time limit"

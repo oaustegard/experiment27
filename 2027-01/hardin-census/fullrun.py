@@ -65,6 +65,8 @@ def jobs(a):
             continue
         i = {k: r[k] for k in ("id", "name", "off", "data", "claims", "growth")}
         i["code"] = code[r["fam"]]
+        if a.correct:
+            i["correct"] = True
         if twin.get(r["fam"]):
             i["code2"] = twin[r["fam"]]
         if a.bfiles:
@@ -119,6 +121,7 @@ def tally(a):
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); sp = ap.add_subparsers(dest="cmd", required=True)
     j = sp.add_parser("jobs"); j.add_argument("corpus"); j.add_argument("out"); j.add_argument("--runs", required=True)
+    j.add_argument("--correct", action="store_true")
     for k in ("results", "twin", "bfiles", "redo", "ids"):
         j.add_argument("--" + k)
     for k, d in (("seconds", 20), ("batch", 20), ("sample", 0), ("max-states", 600000), ("gb", 4)):
