@@ -2,6 +2,8 @@
 import itertools, random, sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kernel as K
+import lattice as Lt
+import claims as C
 
 
 def brute(rows, W, vals, ok):
@@ -165,6 +167,30 @@ def test_random_mutations(seed=0, trials=150):
         first = next((i for i in range(n, 400) if seq[i] != sum(x * seq[i - 1 - k] for k, x in enumerate(m))), None)
         v = K.decide(c, dict(good, rec=[str(x) for x in m]))
         assert (v[0], v[1]) == (("proved", None) if first is None else ("refuted", first)), (v, first)
+
+
+def test_lattice():
+    """barvinok counts against brute force, and decisions on true and corrupted recurrences"""
+    cases = [
+        ("a,b,c", "-n<=a<=n and -n<=b<=n and -n<=c<=n and a+b+c=0 and 2a+b != 0",
+         lambda n: sum(abs(a + b) <= n and 2 * a + b != 0 for a in range(-n, n + 1) for b in range(-n, n + 1))),
+        ("a,b,c", "0<=a<=n and 0<=b<=n and 0<=c<=n and 3a+2b=c+n",
+         lambda n: sum(3 * a + 2 * b == c + n for a in range(n + 1) for b in range(n + 1) for c in range(n + 1))),
+        ("a,b,c", "0<=a<=n and 0<=b<=n and 0<=c<=n and not (a+b=n) and (exists k: a+c=3k) and (a<b or b<c-2)",
+         lambda n: sum(a + b != n and (a + c) % 3 == 0 and (a < b or b < c - 2) for a in range(n + 1) for b in range(n + 1) for c in range(n + 1))),
+    ]
+    for v, c, f in cases:
+        L = Lt.LatticeCount(Lt.lattice(v, c))
+        for n in range(0, 16):
+            assert L.a(n) == f(n), (c, n, L.a(n), f(n), L.text)
+        poly = (1,)                         # the count is annihilated by (1-x^L)^(D+1) from T on
+        for _ in range(L.D + 1):
+            poly = C.pmul(poly, (1,) + (0,) * (L.L - 1) + (-1,))
+        rec = [str(-int(x)) for x in poly[1:]]
+        good = dict(values=[], rec=rec, **{"from": L.N + L.T})
+        assert K.decide(L, good)[0] == "proved"
+        bad = list(rec); bad[0] = str(int(bad[0]) + 1); bad[1] = str(int(bad[1]) - 1)
+        assert K.decide(L, dict(good, rec=bad))[0] == "refuted"
 
 
 if __name__ == "__main__":

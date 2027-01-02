@@ -30,12 +30,14 @@ class Budget(Exception):
     pass
 
 
-def automaton(start, step, accept, cells=1, shift=0, distinct=False):
+def automaton(start, step, accept, cells=1, shift=0, distinct=False, scale=(1, 1)):
     """Raw model. step(state, j) yields the next states, one per choice made at cell j of
     a unit (repeat a state to count it twice). `cells` steps make one unit; a(n) counts
     accepted paths of n+shift units. distinct=True: step yields (label, state) pairs and
-    a(n) counts distinct label sequences that have at least one accepted path."""
-    return dict(start=start, step=step, accept=accept, cells=int(cells), shift=int(shift), distinct=bool(distinct))
+    a(n) counts distinct label sequences that have at least one accepted path.
+    scale=(p, q): a(n) is p/q times the count."""
+    return dict(start=start, step=step, accept=accept, cells=int(cells), shift=int(shift), distinct=bool(distinct),
+                scale=(int(scale[0]), int(scale[1])))
 
 
 _DEAD = object()                       # a cell no later rule may read
@@ -65,7 +67,7 @@ class _G:
         return v
 
 
-def grid(W, values, check=None, up=1, down=1, left=1, right=1, place=None, aux0=0, final=None, shift=0, row_end=None):
+def grid(W, values, check=None, up=1, down=1, left=1, right=1, place=None, aux0=0, final=None, shift=0, row_end=None, scale=(1, 1)):
     """Arrays with W fixed columns and n+shift rows, built cell by cell.
 
     values  iterable of cell values, or a function j -> iterable
@@ -163,8 +165,7 @@ def grid(W, values, check=None, up=1, down=1, left=1, right=1, place=None, aux0=
                         return 0
         return int(final(aux)) if final is not None else 1
 
-    m = automaton(start, step, accept, cells=W, shift=shift)
-    return m
+    return automaton(start, step, accept, cells=W, shift=shift, scale=scale)
 
 
 # ---------------------------------------------------------------- exploration
@@ -282,6 +283,9 @@ class Chain:
     def __init__(self, model, max_states=400000, seconds=60.0):
         self.deadline = time.time() + seconds
         self.shift = model["shift"]
+        self.num, self.den = model.get("scale", (1, 1))
+        if self.num < 1 or self.den < 1:
+            raise ModelError("scale must be a pair of positive integers")
         cells = model["cells"]
         phase, acc, succ = explore(model, max_states, self.deadline)
         self.raw_states = len(succ)
@@ -312,7 +316,10 @@ class Chain:
         m = n + self.shift
         if m < 0:
             return None
-        return self.vec(m)[self.s]
+        v = self.vec(m)[self.s] * self.num
+        if v % self.den:
+            raise ModelError("the count for n=%d is not divisible by %d" % (n, self.den))
+        return v // self.den
 
     def decide_recurrence(self, coefs, n_from, modulus=1, residue=0):
         """Claim: a(n) = sum coefs[i-1] a(n-i) for every n >= n_from with n = residue mod modulus.
