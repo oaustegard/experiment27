@@ -10,6 +10,6 @@
 ## gotcha
 
 - [`hardin-census--a-size-cap-in-a-checker-must-say-unknown`](lessons/hardin-census--a-size-cap-in-a-checker-must-say-unknown.md): when You write a verifier that decides claims by exact arithmetic with a modulus, a bound or a time limit, and report its refutations. A program checked claims such as "this sequence satisfies a recurrence of order 75". It searched for the
-- [`hardin-census--cut-off-stragglers-in-synchronous-swarm-rounds`](lessons/hardin-census--cut-off-stragglers-in-synchronous-swarm-rounds.md): when You run a swarm in rounds, one headless call per open item, and check all the answers in one cloud job. The task was to write one small program for each of 1,297 groups of integer sequences. Each round sent one
+- [`hardin-census--cut-off-stragglers-in-synchronous-swarm-rounds`](lessons/hardin-census--cut-off-stragglers-in-synchronous-swarm-rounds.md): when You run a swarm in rounds, one headless call per open item, and check all the answers in one cloud job. The task was to write one small program for each of 1,287 groups of integer sequences. Each round sent one
 
 - [`lessons/2026/`](lessons/2026/): 629 imported lessons, 109 method, 466 gotcha, 29 negative, 25 anchor
